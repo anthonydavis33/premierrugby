@@ -111,13 +111,13 @@ func _attack(sim: MatchSim) -> Vector2:
 func _pass_side(sim: MatchSim, from: Vector2, dir: Vector2) -> int:
 	var s := sim.state
 	var best := 0
-	var best_space := 4.0
+	var best_space := _cfg.receiver_space
 	for side: int in [-1, 1]:
 		# The nearest free teammate on that side is who a short pass goes to.
 		var receiver := -1
 		for i: int in s.members(_team):
 			var to := s.players[i].pos - from
-			if i == s.controlled[_team] or not s.players[i].is_free() or to.x * side <= 0.3:
+			if i == s.controlled[_team] or not s.players[i].is_free() or to.x * side <= sim.config.play.min_pass_width:
 				continue
 			if receiver == -1 or to.length() < s.players[receiver].pos.distance_to(from):
 				receiver = i

@@ -5,6 +5,7 @@
 [ext_resource type="Resource" path="res://config/movement.tres" id="3"]
 [ext_resource type="Resource" path="res://config/formation_sevens.tres" id="4"]
 [ext_resource type="Resource" path="res://config/play.tres" id="5"]
+[ext_resource type="Resource" path="res://config/ai.tres" id="6"]
 
 [resource]
 script = ExtResource("1")
@@ -15,3 +16,4 @@ pitch = ExtResource("2")
 movement = ExtResource("3")
 formation = ExtResource("4")
 play = ExtResource("5")
+ai = ExtResource("6")

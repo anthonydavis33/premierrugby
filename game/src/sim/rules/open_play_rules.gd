@@ -14,13 +14,17 @@ func step(sim: MatchSim, inputs: Array[InputFrame], only_team: int) -> void:
 	if sim.state.stoppage.active():
 		return
 	BallRules.move(sim)
+	var in_air := sim.state.ball.mode == BallState.Mode.PASS
 	BallRules.catch_or_pick_up(sim, only_team)
+	var just_caught := in_air and sim.state.ball.mode == BallState.Mode.CARRIED
 	if not sim.authority:
 		return
 	for team in MatchState.TEAMS:
 		TackleRules.check(sim, team, inputs[team].view_lag)
 		if sim.state.stoppage.active():
 			return
+	for team in MatchState.TEAMS:
+		AutoSwitch.check(sim, team, just_caught)
 	RefereeRules.check_try(sim)
 	if not sim.state.stoppage.active():
 		RefereeRules.check_out_of_play(sim)
@@ -41,6 +45,7 @@ func _buttons(sim: MatchSim, team: int, input: InputFrame) -> void:
 	else:
 		s.pass_side[team] = 0
 		if sim.pressed(team, input, InputFrame.LEFT):
+			sim.switch_lock[team] = sim.config.ai.switch_lock_ticks
 			s.controlled[team] = PlayerSwitcher.pick(s, team, input.move(), ball.pos, sim.config.movement)
 
 	var p := s.players[s.controlled[team]]
@@ -79,31 +84,11 @@ func _charge_pass(sim: MatchSim, team: int, input: InputFrame, carrying: bool) -
 
 
 func _move_team(sim: MatchSim, team: int, input: InputFrame) -> void:
-	var s := sim.state
-	var ball := s.ball
-	var move_cfg := sim.config.movement
-	var mine := s.controlled[team]
-	var spots: Dictionary[int, Vector2] = {}
-	var anchor_vel := Vector2.ZERO
-	if ball.last_team == team:
-		var others := s.members(team)
-		others.erase(mine)
-		others.erase(ball.holder)
-		if ball.mode == BallState.Mode.CARRIED:
-			anchor_vel = s.players[ball.holder].vel
-		var anchor := ball.target if ball.mode == BallState.Mode.PASS else ball.pos
-		others.erase(ball.receiver)
-		spots = AttackLine.spots(s, others, anchor, MatchSim.attack_dir(team), sim.config.pitch, sim.config.play)
-	for i: int in s.members(team):
-		var p := s.players[i]
-		if not p.is_free():
-			PlayerMotor.step_action(p, move_cfg, sim.config.play, MatchSim.DT)
-		elif i == mine:
-			PlayerMotor.step(p, input.move(), input.held(InputFrame.SPRINT), move_cfg, MatchSim.DT,
-					sim.config.play.carry_speed_scale if i == ball.holder else 1.0)
-		elif i == ball.receiver and ball.last_team == team:
-			AttackLine.meet_pass(p, ball, move_cfg)
-		elif spots.has(i):
-			AttackLine.run_to(p, spots[i], anchor_vel, move_cfg)
-		else:
-			PlayerMotor.step(p, Vector2.ZERO, false, move_cfg, MatchSim.DT)
+	var mine := sim.state.controlled[team]
+	var p := sim.state.players[mine]
+	if p.is_free():
+		PlayerMotor.step(p, input.move(), input.held(InputFrame.SPRINT), sim.config.movement, MatchSim.DT,
+				sim.config.play.carry_speed_scale if mine == sim.state.ball.holder else 1.0)
+	else:
+		PlayerMotor.step_action(p, sim.config.movement, sim.config.play, MatchSim.DT)
+	TeamAi.move(sim, team)

@@ -34,7 +34,15 @@
   of the pitch. Red attacks up, Blue attacks down, and both people see the same view.
 - **Switching (M1):** the switch button picks the teammate in the held direction, or nobody if none is there. With no
   direction it picks the one nearest the ball, or nearest the current player until M2 adds a ball.
-- **Idle teammates (M2):** the team in possession holds a simple line behind the ball. Defenders stand still. Real AI is M3.
+- **Attack shape (M3):** one support runner close behind the carrier, everyone else in a line either side with depth. The
+  line stands deeper when the carrier is still. Passes skip the support runner unless nobody is wider.
+- **Defence shape (M3):** a flat line 5 m from the ball that slides across and holds its ground, plus one cover defender
+  15 m back. Defenders who are beaten chase back.
+- **AI tackles (M3):** only at a carrier running straight at them, with less reach than a person, and aimed at where the
+  carrier is, so a late change of direction beats them. Only a person's tackle can force a knock-on.
+- **Loose balls (M3):** the nearest player on each team goes for it. If that is the one you run, it is up to you.
+- **Auto-switching (M3):** only when your player is on the ground, clearly beaten, or the ball is passed well away. Never
+  just after a manual switch, and never to a defender the carrier is about to reach.
 - **Passing (M2):** with the ball, LB passes left and RB right on screen. Tap for the nearest teammate, hold to skip one.
   A pass pressed while the ball is in the air is thrown on the catch. Control follows the ball.
 - **Forward passes (M2):** judged against the passer's own movement, as in the real law, and only if the ball also goes

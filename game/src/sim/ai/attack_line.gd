@@ -1,6 +1,6 @@
 class_name AttackLine
 extends RefCounted
-## Placeholder until the real AI in M3: teammates fan out either side of a point and stay behind it.
+## Teammates fan out either side of a point and stay behind it.
 
 
 ## Where each player should stand. indices excludes whoever is at the anchor.
@@ -39,6 +39,11 @@ static func run_to(p: PlayerState, spot: Vector2, spot_vel: Vector2, cfg: Moveme
 static func meet_pass(p: PlayerState, ball: BallState, cfg: MovementConfig) -> void:
 	var time_left := (ball.flight_total - ball.flight_ticks) * MatchSim.DT
 	_run_at(p, (ball.target - p.pos) / time_left if time_left > 0.05 else p.vel, cfg)
+
+
+## Flat out, without slowing down on arrival.
+static func chase(p: PlayerState, spot: Vector2, cfg: MovementConfig) -> void:
+	_run_at(p, (spot - p.pos).normalized() * cfg.sprint_speed, cfg)
 
 
 static func _run_at(p: PlayerState, wanted: Vector2, cfg: MovementConfig) -> void:

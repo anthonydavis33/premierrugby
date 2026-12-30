@@ -83,7 +83,9 @@ func test_pass_down_the_line_at_full_speed() -> void:
 			break
 		hands.append(_ball().holder)
 		_step(up, input(NONE), 12)
-	check_eq(hands, [0, 1, 2, 3, 4], "through the hands")
+	check_eq(hands.size(), 5, "through five pairs of hands: %s" % [hands])
+	for i in range(1, hands.size()):
+		check(hands[i] > hands[i - 1], "always on to the next player along: %s" % [hands])
 	check_eq(_call(), Stoppage.Call.NONE, "no whistle")
 
 

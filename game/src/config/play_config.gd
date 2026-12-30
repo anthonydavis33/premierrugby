@@ -9,6 +9,8 @@ extends Resource
 @export var long_pass_hold_ticks: int = 12
 ## How much of a receiver's sideways speed a pass allows for, 0 to 1.
 @export var sideways_lead: float = 0.3
+## Teammates less far to the side than this, like the support runner, only get a pass if nobody is wider.
+@export var min_pass_width: float = 2.0
 @export var catch_radius: float = 1.2
 @export var intercept_radius: float = 0.9
 @export var pickup_radius: float = 1.0

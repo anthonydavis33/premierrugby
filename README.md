@@ -2,7 +2,7 @@
 
 2D top-down arcade rugby sevens, online 1v1. Built with **Godot 4.7.2 stable** (standard build, GDScript).
 
-Status: milestone 2, ball in hand. The plan and design decisions are in [docs/design.md](docs/design.md).
+Status: milestone 3, AI teammates. The plan and design decisions are in [docs/design.md](docs/design.md).
 
 ## Run it
 
@@ -20,7 +20,8 @@ To feel the laggy side on your own, let the AI run the host window and play the 
 powershell -ExecutionPolicy Bypass -File tools\run_two.ps1 -Rtt 100 -Loss 2 -AiHost
 ```
 
-The AI's reactions, tackling error and passing are tuned in `game/config/bot.tres`.
+The AI's reactions, tackling error and passing are tuned in `game/config/bot.tres`. Teammates on
+both sides are tuned in `game/config/ai.tres`.
 
 Two windows on one machine, with 100 ms of fake latency:
 

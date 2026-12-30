@@ -13,6 +13,8 @@ var authority: bool = true
 var _rules: Dictionary[MatchPhase.Id, PhaseRules] = {}
 ## Recent player positions, newest last. Host only, for judging laggy tackles.
 var _history: Array[PackedVector2Array] = []
+## Ticks until automatic switching may act again, per team. Host only.
+var switch_lock: PackedInt32Array = [0, 0]
 
 
 func _init(match_config: MatchConfig) -> void:
@@ -63,8 +65,12 @@ func step(inputs: Array[InputFrame]) -> void:
 		_remember()
 
 
-## Client prediction: advances only one team. The other team stays where the last snapshot put it.
+## Client prediction: advances only one team. The other team just carries on in a straight line,
+## which is enough for our own defenders to react to.
 func step_predicted(team: int, input: InputFrame) -> void:
+	if not state.stoppage.active():
+		for i: int in state.members(1 - team):
+			state.players[i].pos += state.players[i].vel * DT
 	var inputs: Array[InputFrame] = [input, input]
 	_rules[state.phase].step(self, inputs, team)
 	_finish_tick(inputs, team)
@@ -72,6 +78,7 @@ func step_predicted(team: int, input: InputFrame) -> void:
 
 func _finish_tick(inputs: Array[InputFrame], only_team: int) -> void:
 	for team in MatchState.TEAMS:
+		switch_lock[team] = maxi(0, switch_lock[team] - 1)
 		if only_team == -1 or only_team == team:
 			state.prev_buttons[team] = inputs[team].buttons
 	state.tick += 1

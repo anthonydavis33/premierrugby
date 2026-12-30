@@ -15,5 +15,7 @@ extends Resource
 @export var tackle_cooldown_ticks: int = 45
 ## It looks to pass when a defender is this close, in metres.
 @export var pressure_distance: float = 5.0
+## It only passes to someone with this much room, in metres.
+@export var receiver_space: float = 6.0
 @export var pass_cooldown_ticks: int = 35
 @export var switch_cooldown_ticks: int = 30

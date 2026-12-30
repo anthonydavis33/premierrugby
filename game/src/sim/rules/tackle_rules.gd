@@ -16,6 +16,12 @@ static func check(sim: MatchSim, team: int, view_lag: int) -> void:
 		var tackler := s.players[i]
 		if tackler.action != PlayerState.Action.LUNGE:
 			continue
+		if i != s.controlled[team]:
+			# AI defenders see the present, and reach less far.
+			if tackler.pos.distance_to(now) <= sim.config.ai.tackle_reach:
+				complete(sim, i)
+				return
+			continue
 		if tackler.pos.distance_to(seen) <= play.tackle_reach \
 				and tackler.pos.distance_to(now) <= play.tackle_reach + play.rewind_forgiveness:
 			complete(sim, i)
@@ -29,7 +35,9 @@ static func complete(sim: MatchSim, tackler: int) -> void:
 	var team := s.team_of(carrier)
 	var attack := MatchSim.attack_dir(team)
 	var p := s.players[carrier]
-	var fresh_catch := s.ball.carried_ticks <= play.catch_window_ticks
+	# Timing a hit to force a knock-on is a skill for people. AI defenders just make the tackle.
+	var by_person := tackler == s.controlled[1 - team]
+	var fresh_catch := by_person and s.ball.carried_ticks <= play.catch_window_ticks
 	for i: int in [carrier, tackler]:
 		s.players[i].start_action(PlayerState.Action.DOWN, play.down_ticks)
 		s.players[i].vel *= 0.3
@@ -38,9 +46,3 @@ static func complete(sim: MatchSim, tackler: int) -> void:
 		RefereeRules.blow(sim, Stoppage.Call.KNOCK_ON, 1 - team, p.pos)
 		return
 	BallRules.drop(sim, p.pos - attack * 1.1, -attack * 1.5)
-	# Both people's players are on the ground, so hand them someone who can run.
-	for t in MatchState.TEAMS:
-		if s.players[s.controlled[t]].action == PlayerState.Action.DOWN:
-			var next := s.nearest(t, s.ball.pos)
-			if next != -1:
-				s.controlled[t] = next

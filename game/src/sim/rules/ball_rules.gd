@@ -12,9 +12,11 @@ static func throw_pass(sim: MatchSim, side: int, is_long: bool) -> bool:
 	var p := s.players[passer]
 	var team := s.team_of(passer)
 	var options: Array[int] = []
-	for i: int in s.members(team):
-		if i != passer and s.players[i].is_free() and (s.players[i].pos.x - p.pos.x) * side > 0.3:
-			options.append(i)
+	for min_width: float in [sim.config.play.min_pass_width, 0.3]:
+		if options.is_empty():
+			for i: int in s.members(team):
+				if i != passer and s.players[i].is_free() and (s.players[i].pos.x - p.pos.x) * side > min_width:
+					options.append(i)
 	if options.is_empty():
 		return false
 	options.sort_custom(func(a: int, b: int) -> bool:
