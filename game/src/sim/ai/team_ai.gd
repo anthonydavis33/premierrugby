@@ -13,6 +13,11 @@ static func move(sim: MatchSim, team: int) -> void:
 	var anchor := ball.target if ball.mode == BallState.Mode.PASS else ball.pos
 	# Once it is kicked, the kickers chase as a defensive line and the other team gets ready to run it back.
 	var kicked := ball.kind != BallState.Kick.NONE
+	if SetPieceRules.is_set_piece(s.phase):
+		anchor = SetPieceRules.centre(sim)
+		if s.set_piece.contested():
+			# Both back lines stand off until it is won.
+			anchor -= MatchSim.attack_dir(team) * (SetPieceRules.hold_distance(sim, team) - sim.config.play.line_first_depth)
 	var attacking := (ball.last_team == team) != kicked
 	if kicked:
 		anchor = KickRules.landing(ball, sim.config.kick)
@@ -38,6 +43,10 @@ static func move(sim: MatchSim, team: int) -> void:
 			AttackLine.arrive(p, RuckRules.slot_spot(sim, i), cfg)
 			if p.vel.length() < 1.0:
 				p.facing = MatchSim.attack_dir(team).angle()
+		elif p.action == PlayerState.Action.SET:
+			AttackLine.arrive(p, SetPieceRules.slot_spot(sim, i), cfg)
+			if p.vel.length() < 1.0:
+				p.facing = (SetPieceRules.centre(sim) - p.pos).angle() if s.phase == MatchPhase.Id.LINEOUT else MatchSim.attack_dir(team).angle()
 		elif not p.is_free():
 			PlayerMotor.step_action(p, cfg, sim.config.play, sim.config.penalty, MatchSim.DT)
 		elif i == ball.receiver and attacking:

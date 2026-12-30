@@ -13,10 +13,11 @@ extends Resource
 @export var ruck: RuckConfig
 @export var kick: KickConfig
 @export var penalty: PenaltyConfig
+@export var set_piece: SetPieceConfig
 
 
 func validate() -> String:
-	if pitch == null or movement == null or formation == null or play == null or ai == null or ruck == null or kick == null or penalty == null:
+	if pitch == null or movement == null or formation == null or play == null or ai == null or ruck == null or kick == null or penalty == null or set_piece == null:
 		return "match config is missing a sub-resource"
 	if formation.spots.size() != team_size or formation.roles.size() != team_size:
 		return "formation has %d spots and %d roles for a team of %d" % [

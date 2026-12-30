@@ -29,6 +29,8 @@ func _init(match_config: MatchConfig) -> void:
 	_rules[MatchPhase.Id.KICKOFF] = KickoffRules.new()
 	_rules[MatchPhase.Id.CONVERSION] = ConversionRules.new()
 	_rules[MatchPhase.Id.PENALTY] = PenaltyRules.new()
+	_rules[MatchPhase.Id.SCRUM] = ScrumRules.new()
+	_rules[MatchPhase.Id.LINEOUT] = LineoutRules.new()
 	place_formation()
 	enter_phase(MatchPhase.Id.OPEN_PLAY)
 

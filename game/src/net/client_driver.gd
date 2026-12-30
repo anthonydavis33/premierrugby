@@ -117,6 +117,7 @@ func update_frame(delta: float, fraction: float) -> void:
 			else latest.controlled[local_team]
 	# Beats are shown in our own time, which is the time our presses are judged in.
 	frame.copy_ruck(predicted.state if prediction_on else latest, fraction)
+	frame.copy_set_piece(predicted if prediction_on else null, latest, fraction)
 	frame.copy_kicks(predicted, _recent[-1] if not _recent.is_empty() else null, fraction)
 	var decay := exp(-net.smoothing_rate * delta)
 	for i in latest.players.size():
@@ -147,6 +148,7 @@ func _update_ball(past: float, fraction: float, decay: float) -> void:
 	var ball := predicted.state.ball
 	var loose_pos := _previous_ball.lerp(ball.pos, fraction)
 	var ours := prediction_on and (ball.last_team == local_team or ball.mode == BallState.Mode.LOOSE \
+			or SetPieceRules.is_set_piece(predicted.state.phase) \
 			or ball.mode == BallState.Mode.KICK)
 	if not ours:
 		var a := _snaps[0]
@@ -157,7 +159,9 @@ func _update_ball(past: float, fraction: float, decay: float) -> void:
 	frame.ball_holder = ball.holder
 	var height := ball.height()
 	var spot := frame.ball_spot(ball, loose_pos)
-	var key := "%s %d %d" % [ours, ball.mode, ball.holder]
+	# Finding out where their lineout throw is going also moves the ball.
+	var piece := predicted.state.set_piece
+	var key := "%s %d %d %d" % [ours, ball.mode, ball.holder, piece.picks[piece.team]]
 	if key != _ball_key:
 		_ball_key = key
 		_ball_offset = frame.ball_pos - spot

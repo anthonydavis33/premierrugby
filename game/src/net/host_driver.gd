@@ -66,6 +66,7 @@ func update_frame(_delta: float, fraction: float) -> void:
 	frame.copy_official(sim.state)
 	frame.controlled = sim.state.controlled[local_team]
 	frame.copy_ruck(sim.state, fraction)
+	frame.copy_set_piece(sim, sim.state, fraction)
 	frame.copy_kicks(sim, _last_input, fraction)
 	for i in sim.state.players.size():
 		var p := sim.state.players[i]

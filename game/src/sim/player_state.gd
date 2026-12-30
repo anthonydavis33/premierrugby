@@ -9,6 +9,7 @@ enum Action {
 	GROUNDING,  ## Diving to score.
 	RUCK,  ## Running to a ruck or bound in it. action_ticks is their slot, from 1.
 	BIG_HIT,  ## A dive held into a big hit. Hits harder, but can be high.
+	SET,  ## In a scrum or lineout. action_ticks is their slot, from 1.
 }
 
 var pos: Vector2 = Vector2.ZERO
@@ -27,9 +28,9 @@ func start_action(what: Action, ticks: int) -> void:
 	action_ticks = ticks
 
 
-## Not on the ground or tied up in a ruck.
+## Not on the ground or tied up in a ruck or set piece.
 func on_feet() -> bool:
-	return action != Action.DOWN and action != Action.RUCK
+	return action != Action.DOWN and action != Action.RUCK and action != Action.SET
 
 
 func is_free() -> bool:

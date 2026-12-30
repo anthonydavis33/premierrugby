@@ -40,7 +40,7 @@ func step(sim: MatchSim, inputs: Array[InputFrame], only_team: int) -> void:
 	var spot := base_spot(sim, ruck.winner, sim.config.ruck.ball_depth)
 	s.ball.pos = s.ball.pos.move_toward(spot, 8.0 * MatchSim.DT)
 	if only_team == -1 or only_team == ruck.winner:
-		_play_from_base(sim, inputs[ruck.winner])
+		play_from_base(sim, ruck.winner, ruck.ticks - ruck.won_at, sim.config.ruck.release_ticks, inputs[ruck.winner])
 
 
 ## Makes sure a team has its automatic first player in, and that its person has someone standing.
@@ -181,15 +181,14 @@ static func _win(sim: MatchSim, team: int) -> void:
 			s.controlled[team] = next
 
 
-## A pass button passes, the stick picks it up and runs, and waiting too long picks it up anyway.
-static func _play_from_base(sim: MatchSim, input: InputFrame) -> void:
+## Shared with scrums and lineouts. A pass button passes, the stick picks it up and runs, and waiting too
+## long picks it up anyway. waited is how long ago the ball was won.
+static func play_from_base(sim: MatchSim, team: int, waited: int, release_ticks: int, input: InputFrame) -> void:
 	var s := sim.state
-	var team := s.ruck.winner
-	var waited := s.ruck.ticks - s.ruck.won_at
 	var base := s.players[s.controlled[team]]
 	var cfg := sim.config.ruck
 	var in_reach := base.is_free() and base.pos.distance_to(s.ball.pos) <= cfg.base_reach
-	if waited < cfg.release_ticks or (not in_reach and waited < cfg.give_up_ticks):
+	if waited < release_ticks or (not in_reach and waited < cfg.give_up_ticks):
 		return
 	var side := 0
 	if sim.pressed(team, input, InputFrame.LEFT):
@@ -198,9 +197,10 @@ static func _play_from_base(sim: MatchSim, input: InputFrame) -> void:
 		side = 1
 	if side == 0 and input.move().length() < 0.5 and waited < cfg.auto_pickup_ticks:
 		return
-	OffsideRules.ball_out(sim, team)
+	if s.phase == MatchPhase.Id.RUCK:
+		OffsideRules.ball_out(sim, team)
 	for p in s.players:
-		if p.action == PlayerState.Action.RUCK:
+		if p.action == PlayerState.Action.RUCK or p.action == PlayerState.Action.SET:
 			p.start_action(PlayerState.Action.RECOVER, cfg.unbind_ticks)
 	base.start_action(PlayerState.Action.NONE, 0)
 	BallRules.give(sim, s.controlled[team], false)

@@ -60,7 +60,7 @@ func copy_from(o: BallState) -> void:
 
 ## Height for drawing only, in metres.
 func height() -> float:
-	if mode == Mode.KICK:
+	if mode == Mode.KICK or mode == Mode.LOOSE:
 		return z
 	if mode != Mode.PASS:
 		return 0.0

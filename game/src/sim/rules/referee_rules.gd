@@ -16,6 +16,8 @@ static func blow(sim: MatchSim, call_id: Stoppage.Call, team: int, where: Vector
 	OffsideRules.clear(sim)
 	var limit := Vector2(pitch.width, pitch.length) * 0.5 - Vector2.ONE * play.mark_margin
 	stop.mark = where.clamp(-limit, limit)
+	if next == Stoppage.Next.LINEOUT:
+		stop.mark.x = pitch.width * 0.5 * (1.0 if where.x >= 0.0 else -1.0)
 	match call_id:
 		Stoppage.Call.TRY:
 			stop.ticks_total = play.try_ticks
@@ -23,12 +25,18 @@ static func blow(sim: MatchSim, call_id: Stoppage.Call, team: int, where: Vector
 			stop.ticks_total = play.start_ticks
 		_ when next == Stoppage.Next.PENALTY:
 			stop.ticks_total = sim.config.penalty.stoppage_ticks
+		_ when next == Stoppage.Next.SCRUM or next == Stoppage.Next.LINEOUT:
+			stop.ticks_total = sim.config.set_piece.stoppage_ticks
 		_:
 			stop.ticks_total = play.whistle_ticks
 	stop.ticks_left = stop.ticks_total
 	stop.restart_player = sim.state.nearest(team, stop.mark)
 	if stop.restart_player == -1:
 		stop.restart_player = sim.state.first_of(team)
+	if next == Stoppage.Next.SCRUM:
+		stop.restart_player = sim.state.first_of(team) + sim.config.set_piece.half
+	elif next == Stoppage.Next.LINEOUT:
+		stop.restart_player = sim.state.first_of(team) + sim.config.set_piece.thrower
 	for t in MatchState.TEAMS:
 		sim.state.pass_side[t] = 0
 		sim.state.kick_kind[t] = 0
@@ -55,22 +63,26 @@ static func check_out_of_play(sim: MatchSim) -> void:
 		_dead_in_goal(sim)
 	elif ball.kind == BallState.Kick.PENALTY:
 		# A penalty kicked to touch: the kicking team keeps the ball.
-		blow(sim, Stoppage.Call.INTO_TOUCH, ball.last_team, ball.pos)
+		blow(sim, Stoppage.Call.INTO_TOUCH, ball.last_team, ball.pos, Stoppage.Next.LINEOUT)
 	elif ball.mode == BallState.Mode.KICK and ball.bounces == 0 \
 			and ball.kicked_from.dot(MatchSim.attack_dir(other)) < pitch.length * 0.5 - pitch.kick_line:
 		# Straight out from outside your own 22: no ground gained.
-		blow(sim, Stoppage.Call.OUT_ON_THE_FULL, other, ball.kicked_from)
+		var level := Vector2(ball.pos.x, ball.kicked_from.y)
+		blow(sim, Stoppage.Call.OUT_ON_THE_FULL, other, level, Stoppage.Next.LINEOUT)
 	else:
-		blow(sim, Stoppage.Call.INTO_TOUCH, other, ball.pos)
+		blow(sim, Stoppage.Call.INTO_TOUCH, other, ball.pos, Stoppage.Next.LINEOUT)
 
 
 ## Dead over a try line. If the other team put it there, the defenders restart from their line.
-## If they took it back themselves, the attackers get it 5 m out.
+## If they took it back themselves, the attackers get a scrum 5 m out.
 static func _dead_in_goal(sim: MatchSim) -> void:
 	var ball := sim.state.ball
 	var defenders := 1 if ball.pos.y < 0.0 else 0
 	var by := ball.in_goal_by if ball.in_goal_by != BallState.NOBODY else ball.last_team
-	blow(sim, Stoppage.Call.DEAD_BALL, 1 - defenders if by == defenders else defenders, ball.pos)
+	if by == defenders:
+		blow(sim, Stoppage.Call.DEAD_BALL, 1 - defenders, ball.pos, Stoppage.Next.SCRUM)
+	else:
+		blow(sim, Stoppage.Call.DEAD_BALL, defenders, ball.pos)
 
 
 ## Grounding the ball in goal scores at one end and makes it dead at the other.
@@ -137,6 +149,10 @@ static func step_stoppage(sim: MatchSim) -> void:
 				ConversionRules.begin(sim, stop.team, stop.restart_player, sim.config.kick.conversion_points)
 			Stoppage.Next.PENALTY:
 				PenaltyRules.begin(sim, stop.team, stop.restart_player)
+			Stoppage.Next.SCRUM:
+				SetPieceRules.begin(sim, MatchPhase.Id.SCRUM, stop.team, stop.mark)
+			Stoppage.Next.LINEOUT:
+				SetPieceRules.begin(sim, MatchPhase.Id.LINEOUT, stop.team, stop.mark)
 
 
 static func _restart_spots(sim: MatchSim) -> Dictionary[int, Vector2]:
@@ -149,6 +165,8 @@ static func _restart_spots(sim: MatchSim) -> Dictionary[int, Vector2]:
 	receivers.erase(stop.restart_player)
 	if stop.next == Stoppage.Next.KICKOFF or stop.next == Stoppage.Next.CONVERSION:
 		return _kick_spots(sim, receivers)
+	if stop.next == Stoppage.Next.SCRUM or stop.next == Stoppage.Next.LINEOUT:
+		return SetPieceRules.restart_spots(sim)
 	var out := AttackLine.spots(s, receivers, stop.mark, attack, pitch, play)
 	out[stop.restart_player] = stop.mark
 	# The other team spreads across the pitch in a flat line, in their current left to right order.

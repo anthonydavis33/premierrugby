@@ -9,6 +9,7 @@
 [ext_resource type="Resource" path="res://config/ruck.tres" id="7"]
 [ext_resource type="Resource" path="res://config/kick.tres" id="8"]
 [ext_resource type="Resource" path="res://config/penalty.tres" id="9"]
+[ext_resource type="Resource" path="res://config/set_piece.tres" id="10"]
 
 [resource]
 script = ExtResource("1")
@@ -23,3 +24,4 @@ ai = ExtResource("6")
 ruck = ExtResource("7")
 kick = ExtResource("8")
 penalty = ExtResource("9")
+set_piece = ExtResource("10")

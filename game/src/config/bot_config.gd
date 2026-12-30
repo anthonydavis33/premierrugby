@@ -39,6 +39,10 @@ extends Resource
 @export var goal_chance: float = 0.6
 @export var touch_chance: float = 0.5
 
+@export_group("Set pieces")
+## Largest timing error on each scrum or lineout press. Higher is easier.
+@export var set_piece_error_ticks: int = 7
+
 @export_group("Rucks")
 ## Largest timing error when pressing on a beat. Presses more than 4 ticks out miss it. Higher is easier.
 @export var beat_error_ticks: int = 7

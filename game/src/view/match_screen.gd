@@ -17,6 +17,7 @@ var _config: MatchConfig
 @onready var _ruck: RuckView = $RuckView
 @onready var _kick: KickView = $KickView
 @onready var _offside: OffsideView = $OffsideView
+@onready var _set_piece: SetPieceView = $SetPieceView
 
 
 ## Call after adding to the tree.
@@ -30,6 +31,7 @@ func setup(config: MatchConfig, net: NetConfig, session: NetSession, team: int, 
 	_ruck.setup(config.ruck)
 	_kick.setup(config)
 	_offside.setup(config.pitch)
+	_set_piece.setup(config.set_piece)
 	for i in config.team_size * MatchState.TEAMS:
 		@warning_ignore("integer_division")
 		var owner_team := i / config.team_size
@@ -49,11 +51,12 @@ func _process(delta: float) -> void:
 	var f := driver.frame
 	for i in _views.size():
 		_views[i].show_state(f.positions[i], f.facings[i], f.staminas[i], f.exhausted[i] != 0,
-				i == f.controlled, f.actions[i] as PlayerState.Action)
+				i == f.controlled, f.actions[i] as PlayerState.Action, f.lifts[i])
 	_ball.show_state(f.ball_pos, f.ball_height, f.ball_holder != BallState.NOBODY, delta)
 	_ruck.show_state(f, delta)
 	_kick.show_state(f)
 	_offside.show_state(f)
+	_set_piece.show_state(f)
 	_hud.show_state(f, _config.pitch)
 	# Mostly the ball, leaning towards the player you run.
 	var focus := f.ball_pos.lerp(f.positions[f.controlled], CAMERA_PLAYER_WEIGHT)

@@ -47,7 +47,7 @@ static func throw_pass(sim: MatchSim, side: int, is_long: bool) -> bool:
 	ball.flight_ticks = 0
 	ball.flight_total = clampi(ceili(time * MatchSim.TICK_RATE), 1, 200)
 	if sim.authority and is_forward(ball.vel, p.vel, MatchSim.attack_dir(team), play.forward_tolerance):
-		RefereeRules.blow(sim, Stoppage.Call.FORWARD_PASS, 1 - team, p.pos)
+		RefereeRules.blow(sim, Stoppage.Call.FORWARD_PASS, 1 - team, p.pos, Stoppage.Next.SCRUM)
 	return true
 
 

@@ -61,7 +61,7 @@ static func _big_hit(sim: MatchSim, tackler: int, view_lag: int) -> void:
 	BallRules.drop(sim, p.pos + push * 0.8, push * cfg.spill_speed)
 	# Knocked out forwards, for example by a hit from behind.
 	if push.dot(MatchSim.attack_dir(s.team_of(carrier))) > 0.3:
-		RefereeRules.blow(sim, Stoppage.Call.KNOCK_ON, s.team_of(tackler), p.pos)
+		RefereeRules.blow(sim, Stoppage.Call.KNOCK_ON, s.team_of(tackler), p.pos, Stoppage.Next.SCRUM)
 
 
 static func complete(sim: MatchSim, tackler: int) -> void:
@@ -79,7 +79,7 @@ static func complete(sim: MatchSim, tackler: int) -> void:
 		s.players[i].vel *= 0.3
 	if fresh_catch:
 		BallRules.drop(sim, p.pos + attack * 0.6, attack * 6.0)
-		RefereeRules.blow(sim, Stoppage.Call.KNOCK_ON, 1 - team, p.pos)
+		RefereeRules.blow(sim, Stoppage.Call.KNOCK_ON, 1 - team, p.pos, Stoppage.Next.SCRUM)
 		return
 	if sim.config.pitch.in_goal_for(p.pos, attack) or sim.config.pitch.in_goal_for(p.pos, -attack):
 		# No rucks in goal: the ball just comes loose.

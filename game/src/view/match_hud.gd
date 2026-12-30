@@ -37,6 +37,8 @@ const NEXT: Dictionary[Stoppage.Next, String] = {
 	Stoppage.Next.KICKOFF: "%s to kick off",
 	Stoppage.Next.CONVERSION: "%s to convert",
 	Stoppage.Next.PENALTY: "Penalty to %s",
+	Stoppage.Next.SCRUM: "Scrum, %s ball",
+	Stoppage.Next.LINEOUT: "Lineout, %s throw",
 }
 
 @onready var _score: Label = $Score
@@ -90,6 +92,8 @@ func show_state(f: ViewFrame, pitch: PitchConfig) -> void:
 		_hint.text = "Let go to kick     LB / Q or RB / E: pass instead"
 		if f.kick_kind == BallState.Kick.DROP:
 			_hint.text = "Let go when it lines up, with the marker well past the posts"
+	elif f.set_piece != null:
+		_hint.text = _set_piece_hint(f)
 	elif f.ruck != null:
 		var with_ball := f.ruck.team if f.ruck.contested() else f.ruck.winner
 		if f.ruck.contested():
@@ -109,3 +113,17 @@ func show_state(f: ViewFrame, pitch: PitchConfig) -> void:
 		_hint.text = "OFFSIDE: get back, and do not tackle or touch the ball     LB / Q: switch player"
 	else:
 		_hint.text = "A / Space: tackle     keep holding: big hit     LB / Q: switch player"
+
+
+func _set_piece_hint(f: ViewFrame) -> String:
+	var piece := f.set_piece
+	if not piece.contested():
+		if piece.winner == f.local_team:
+			return "LB / Q: pass left     RB / E: pass right     move: pick up and run"
+		return "Get ready to defend     LB / Q: switch player"
+	if f.phase_shown == MatchPhase.Id.SCRUM:
+		return "A / Space as the ring closes: once for the hit, once for the push"
+	if f.set_piece_time > piece.cues[0]:
+		return "A / Space as the ring closes: jump"
+	var sides := "left: front     up: middle     right: back" if piece.mark.x < 0.0 else "left: back     up: middle     right: front"
+	return "%s     %s" % ["Choose where to throw" if piece.team == f.local_team else "Guess where they will throw", sides]

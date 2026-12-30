@@ -2,7 +2,7 @@
 
 2D top-down arcade rugby sevens, online 1v1. Built with **Godot 4.7.2 stable** (standard build, GDScript).
 
-Status: milestone 6, offside and penalties. The plan and design decisions are in [docs/design.md](docs/design.md).
+Status: milestone 7, set pieces. The plan and design decisions are in [docs/design.md](docs/design.md).
 
 ## Run it
 
@@ -22,7 +22,7 @@ powershell -ExecutionPolicy Bypass -File tools\run_two.ps1 -Rtt 100 -Loss 2 -AiH
 
 The AI's reactions, tackling error and passing are tuned in `game/config/bot.tres`. Teammates on
 both sides are tuned in `game/config/ai.tres`, rucks in `game/config/ruck.tres`, kicks in `game/config/kick.tres`,
-and offside, big hits and penalties in `game/config/penalty.tres`.
+offside, big hits and penalties in `game/config/penalty.tres`, and scrums and lineouts in `game/config/set_piece.tres`.
 
 Two windows on one machine, with 100 ms of fake latency:
 
@@ -55,7 +55,9 @@ Launch options go after `--`: `--solo`, `--bot` (the AI plays for the host), `--
 | Penalty: tap and go / kick to touch (hold and aim) / kick at goal | A / X / Y | Space / J / L |
 | In a ruck: push, best on the beat | A | Space |
 | In a ruck: send in another player | RB | E |
-| Ruck won: pass left / right, or move to pick up and run | LB / RB | Q / E |
+| Scrum: press as the ring closes, for the hit and then the push | A | Space |
+| Lineout: choose front, middle or back, then jump as the ring closes | Left stick, A | WASD, Space |
+| Ruck, scrum or lineout won: pass left / right, or move to pick up and run | LB / RB | Q / E |
 | Leave match | Back / Select | Esc |
 
 Debug: F1 overlay, F2 fake latency (host), F3 fake loss (host), F4 prediction on/off (client).

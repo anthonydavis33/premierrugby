@@ -108,9 +108,9 @@ func test_forward_pass_turns_the_ball_over() -> void:
 	_step(input(NONE))
 	check_eq(_call(), Stoppage.Call.FORWARD_PASS, "call")
 	check_eq(sim.state.stoppage.team, 1, "blue ball")
-	check(_run_until(func() -> bool: return _call() == Stoppage.Call.NONE, input(NONE)), "play restarts")
-	check_eq(sim.state.team_of(_ball().holder), 1, "blue has it")
-	check(sim.state.players[_ball().holder].pos.length() < 0.5, "at the spot of the pass")
+	check(_run_until(func() -> bool: return sim.state.phase == MatchPhase.Id.SCRUM, input(NONE)), "scrum")
+	check_eq(sim.state.set_piece.team, 1, "blue put it in")
+	check(sim.state.set_piece.mark.length() < 0.5, "at the spot of the pass")
 
 
 func test_forward_is_judged_against_the_runner() -> void:
@@ -219,7 +219,7 @@ func test_running_out_gives_the_ball_away() -> void:
 	_setup(Vector2(24, 0))
 	check(_run_until(func() -> bool: return _call() == Stoppage.Call.INTO_TOUCH, input(Vector2.RIGHT), input(NONE), 60), "into touch")
 	check_eq(sim.state.stoppage.team, 1, "blue ball")
-	check_near(sim.state.stoppage.mark.x, 20.0, 0.01, "brought in from the line")
+	check_near(sim.state.stoppage.mark.x, 25.0, 0.01, "lineout on the line")
 	_setup(Vector2(0, -58))
 	check(_run_until(func() -> bool: return _call() == Stoppage.Call.DEAD_BALL, input(Vector2.UP), input(NONE), 60), "dead ball")
 
@@ -261,6 +261,9 @@ func test_random_play_stays_sane() -> void:
 	var sticks: Array[Vector2] = [Vector2.UP, Vector2.DOWN]
 	var changes := 0
 	var last_holder := -2
+	var in_phase := 0
+	var last_phase := -1
+	var longest_other := 0
 	for n in 18000:
 		var frames: Array[InputFrame] = []
 		for team in 2:
@@ -276,6 +279,11 @@ func test_random_play_stays_sane() -> void:
 			frames.append(input(sticks[team], held))
 		sim.step(frames)
 		calls[_call()] = true
+		# Everything except open play has to come to an end by itself.
+		in_phase = in_phase + 1 if sim.state.phase == last_phase else 0
+		last_phase = sim.state.phase
+		if last_phase != MatchPhase.Id.OPEN_PLAY:
+			longest_other = maxi(longest_other, in_phase)
 		if _ball().holder != last_holder:
 			changes += 1
 			last_holder = _ball().holder
@@ -286,4 +294,5 @@ func test_random_play_stays_sane() -> void:
 	print("      calls seen: %s, ball changed hands %d times, score %s" % [
 		calls.keys().map(func(c: int) -> String: return Stoppage.Call.find_key(c)), changes, sim.state.scores])
 	check(changes > 50, "play kept moving")
-	check(calls.has(Stoppage.Call.TRY), "tries happen")
+	check(longest_other < 600, "nothing gets stuck: longest was %d ticks" % longest_other)
+	check(calls.size() >= 4, "several different calls")

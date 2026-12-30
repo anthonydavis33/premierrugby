@@ -39,6 +39,13 @@ var ruck: RuckState
 ## ruck.ticks plus the part of a tick since, for drawing the beat smoothly.
 var ruck_time: float
 
+## The scrum or lineout, or null outside one, and which. Read only.
+var set_piece: SetPiece
+var set_piece_time: float
+var phase_shown: MatchPhase.Id
+## How far off the ground each player is, 0 to 1. Only lineout jumpers leave it.
+var lifts: PackedFloat32Array
+
 ## The conversion being taken, or null. Read only.
 var set_kick: SetKick
 var set_kick_time: float
@@ -61,6 +68,7 @@ func _init(size: int, team: int) -> void:
 	exhausted.resize(count)
 	actions.resize(count)
 	offside.resize(count)
+	lifts.resize(count)
 
 
 func copy_status(index: int, p: PlayerState) -> void:
@@ -105,6 +113,22 @@ func copy_kicks(sim: MatchSim, input: InputFrame, fraction: float) -> void:
 func copy_ruck(state: MatchState, fraction: float) -> void:
 	ruck = state.ruck if state.phase == MatchPhase.Id.RUCK else null
 	ruck_time = state.ruck.ticks - 1.0 + fraction
+
+
+## Our own sim if there is one, otherwise the last thing the host said.
+func copy_set_piece(sim: MatchSim, latest: MatchState, fraction: float) -> void:
+	var s := sim.state if sim != null else latest
+	set_piece = s.set_piece if SetPieceRules.is_set_piece(s.phase) else null
+	phase_shown = s.phase
+	set_piece_time = s.set_piece.ticks - 1.0 + fraction
+	lifts.fill(0.0)
+	if sim == null or s.phase != MatchPhase.Id.LINEOUT:
+		return
+	for team in MatchState.TEAMS:
+		var who := LineoutRules.jumper(sim, team)
+		var since := set_piece_time - s.set_piece.press(team, 1)
+		if who != -1 and s.set_piece.press(team, 1) > 0:
+			lifts[who] = sin(clampf(since / sim.config.set_piece.jump_ticks, 0.0, 1.0) * PI)
 
 
 ## Where to draw the ball for a given ball state, once player positions are filled in.

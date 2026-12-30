@@ -20,8 +20,10 @@ func setup(number: int, color: Color) -> void:
 
 
 func show_state(pos_m: Vector2, facing: float, stamina: float, is_exhausted: bool, mine: bool,
-		action: PlayerState.Action) -> void:
+		action: PlayerState.Action, lift: float) -> void:
 	position = pos_m * ViewScale.PX_PER_M
+	# Bigger is closer to the camera.
+	scale = Vector2.ONE * (1.0 + 0.45 * lift)
 	_facing = facing
 	_stamina = stamina
 	_exhausted = is_exhausted

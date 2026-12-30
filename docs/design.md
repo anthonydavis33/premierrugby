@@ -87,6 +87,16 @@
 - **Penalties (M6):** opponents go back 10 m, never past their try line. Eight seconds to pick a tap, a kick to touch (keep
   the ball where it goes out) or a kick at goal from up to 38 m, which works like a conversion. A miss gives the
   defenders the ball on their 22. No advantage, cards or penalty tries in version 1.
+- **Scrums (M7):** for knock-ons, forward passes, and the attackers' ball after the defenders make it dead in goal. One press
+  on the hit and one on the push, each worth 0 to 1 for timing. The put-in gets a 0.2 head start. The push comes at a
+  varying moment, taken from the tick, so both machines agree on it.
+- **Lineouts (M7):** both sides secretly pick front, middle or back until the throw, then time one jump. Guessing right makes
+  it even, guessing wrong costs 0.25. The host's pick is left out of snapshots until the throw.
+- **Set piece edge (M7):** about 75% to the put-in or throw when both people press within 7 ticks. More accurate people
+  keep more of their own ball, less accurate people keep less.
+- **Who takes part (M7):** numbers 1 to 3 are the forwards, 2 throws, and 4 plays it from the base. Everyone else is held 5 m
+  back at a scrum and 10 m at a lineout until it is won, and the losing side until it is out.
+- **Snapshot size:** 310 bytes since M7, still one small packet.
 - **Passing (M2):** with the ball, LB passes left and RB right on screen. Tap for the nearest teammate, hold to skip one.
   A pass pressed while the ball is in the air is thrown on the catch. Control follows the ball.
 - **Forward passes (M2):** judged against the passer's own movement, as in the real law, and only if the ball also goes
@@ -95,9 +105,8 @@
   carrier's side (since M4, in a ruck), and both people are switched to their nearest standing player.
 - **Knock-ons (M2):** being tackled within 0.4 seconds of a catch. No random drops.
 - **Tries (M2):** press action in goal to ground the ball.
-- **Placeholder restarts (M2):** after a forward pass, knock-on, ball into touch or over the dead ball line, the other team
-  gets the ball at that spot, at least 5 m in from the lines.
-  Kickoffs replaced some of these in M5. Scrums and lineouts replace the rest in M7.
+- **Restarts still with ball in hand:** a bad kickoff, a missed penalty goal, and the defenders' ball after it is made dead in
+  goal. Kickoffs (M5), scrums and lineouts (M7) replaced the rest.
 - **Lag and tackles (M2):** the host judges a laggy tackler by what they saw, up to 0.4 seconds back and 3 m extra.
 - **No Godot physics:** correcting a prediction means replaying several ticks in one frame, so movement is our own code.
 - **No MultiplayerSynchronizer:** prediction needs the tick, input acknowledgement and full state in one packet.

@@ -80,8 +80,17 @@ func test_snapshot_round_trip() -> void:
 	off.line = -7.5
 	off.from = Vector2(2, 6)
 	off.holder = 4
+	var piece := sim.state.set_piece
+	piece.team = 1
+	piece.mark = Vector2(-25, 13.5)
+	piece.ticks = 171
+	piece.winner = 0
+	piece.won_at = 150
+	piece.cues = [90, 135]
+	piece.presses = [0, 131, 0, 140]
+	piece.picks = [2, 0]
 	var data := SnapshotCodec.encode(sim.state, 77)
-	check(data.size() < 300, "snapshot is %d bytes" % data.size())
+	check(data.size() < 350, "snapshot is %d bytes" % data.size())
 	var snap := SnapshotCodec.decode(data, 7)
 	check_eq(snap.acked_seq, 77, "ack")
 	check_eq(snap.state.tick, 1234, "tick")
@@ -110,6 +119,9 @@ func test_snapshot_round_trip() -> void:
 	var o := snap.state.offside
 	check_eq([k.points, stop.offender, p.offside, snap.state.players[8].offside], [3, 12, true, false], "penalty")
 	check_eq([o.kind, o.team, o.line, o.from, o.holder], [OffsideState.Kind.RUCK, 1, -7.5, Vector2(2, 6), 4], "offside")
+	var sp := snap.state.set_piece
+	check_eq([sp.team, sp.mark, sp.ticks, sp.winner, sp.won_at, sp.cues, sp.presses, sp.picks],
+			[1, Vector2(-25, 13.5), 171, 0, 150, piece.cues, piece.presses, piece.picks], "set piece")
 	var r := snap.state.ruck
 	check_eq([snap.state.phase, r.team, r.mark, r.ticks, r.winner, r.won_at, r.alone, r.last_press, r.last_good],
 			[MatchPhase.Id.RUCK, 1, ruck.mark, 300, 0, 130, 7, ruck.last_press, ruck.last_good], "ruck")

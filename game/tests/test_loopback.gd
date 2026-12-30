@@ -400,3 +400,49 @@ func test_penalty_choices_with_lag() -> void:
 		check_eq(s.phase, expected, "same on the host")
 		check_eq(s.ball.kind, mine.ball.kind, "same kick on the host")
 		check(client.last_correction < 0.5, "no jump: %.2f" % client.last_correction)
+
+
+func test_set_pieces_are_fair_with_lag() -> void:
+	for rtt: float in [100.0, 200.0]:
+		for next: Stoppage.Next in [Stoppage.Next.SCRUM, Stoppage.Next.LINEOUT]:
+			check(await _connect_pair(rtt, 0.02), "connects")
+			RefereeRules.blow(host.sim, Stoppage.Call.KNOCK_ON, 0, Vector2(25, 3), next)
+			var mine := client.predicted.state
+			var piece := host.sim.state.set_piece
+			var lineout := next == Stoppage.Next.LINEOUT
+			var learnt := -1
+			var early_look := false
+			for i in 500:
+				var ours := mine.set_piece
+				var on := false
+				if SetPieceRules.is_set_piece(mine.phase):
+					for cue in ([1] if lineout else [0, 1]):
+						on = on or ours.ticks + 1 in range(ours.cues[cue], ours.cues[cue] + 3)
+					if lineout and ours.picks[0] == SetPiece.Zone.BACK:
+						early_look = early_look or ours.ticks <= ours.cues[0]
+						learnt = ours.ticks if learnt < 0 else learnt
+				client_input.buttons = InputFrame.ACTION if on else 0
+				host_input.stick = Vector2.LEFT
+				client_input.stick = Vector2.RIGHT
+				await tree.physics_frame
+				if SetPieceRules.is_set_piece(host.sim.state.phase) and not piece.contested():
+					break
+			for cue in ([1] if lineout else [0, 1]):
+				check_eq(piece.press(1, cue), piece.cues[cue], "press %d judged when it was made" % cue)
+			check_eq(piece.winner, 1, "the host never pressed")
+			if lineout:
+				check_eq(piece.picks, PackedInt32Array([SetPiece.Zone.BACK, SetPiece.Zone.FRONT]), "both choices count")
+				check(not early_look, "client cannot see the host's choice early")
+				check(learnt < piece.cues[1] - 12, "client sees the throw before the jump")
+			print("      %d ms %s: client pressed on ticks %s for cues %s%s" % [rtt, Stoppage.Next.find_key(next).to_lower(),
+					[piece.press(1, 0), piece.press(1, 1)], piece.cues, ", saw the throw %d ticks after it" % (learnt - piece.cues[0]) if lineout else ""])
+			var heard := await _wait_until(func() -> bool: return not mine.set_piece.contested(), 1.0)
+			check(heard, "client hears who won")
+			check(mine.set_piece.ticks - mine.set_piece.won_at < host.sim.config.set_piece.release_ticks,
+					"client knows before the ball is playable")
+			cleanup()
+			host = null
+			client = null
+			for source in [host_input, client_input]:
+				source.buttons = 0
+				source.stick = Vector2.ZERO

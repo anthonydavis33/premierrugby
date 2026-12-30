@@ -14,6 +14,8 @@ var stoppage := Stoppage.new()
 ## Only meaningful in the RUCK phase.
 var ruck := RuckState.new()
 var set_kick := SetKick.new()
+## Only meaningful in the SCRUM and LINEOUT phases.
+var set_piece := SetPiece.new()
 var offside := OffsideState.new()
 var scores: PackedInt32Array = [0, 0]
 ## Index into players of the player each person is running.
@@ -68,6 +70,7 @@ func copy_from(o: MatchState) -> void:
 	stoppage.copy_from(o.stoppage)
 	ruck.copy_from(o.ruck)
 	set_kick.copy_from(o.set_kick)
+	set_piece.copy_from(o.set_piece)
 	offside.copy_from(o.offside)
 	kick_kind = o.kick_kind.duplicate()
 	kick_ticks = o.kick_ticks.duplicate()

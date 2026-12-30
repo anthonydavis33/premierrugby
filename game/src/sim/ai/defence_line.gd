@@ -12,11 +12,15 @@ static func spots(sim: MatchSim, team: int, ball_pos: Vector2, ball_vel: Vector2
 	var pitch := sim.config.pitch
 	var out: Dictionary[int, Vector2] = {}
 	var line: Array[int] = []
-	# At a ruck they drop back to give the attack room. In open play they hold their ground.
-	var at_ruck := s.phase == MatchPhase.Id.RUCK
-	var gap := sim.config.ruck.defence_gap if at_ruck else cfg.line_gap
-	if at_ruck:
+	# At a ruck or set piece they drop back to give the attack room. In open play they hold their ground.
+	var standing_off := s.phase == MatchPhase.Id.RUCK
+	var gap := sim.config.ruck.defence_gap if standing_off else cfg.line_gap
+	if standing_off:
 		ball_pos = s.ruck.mark
+	elif SetPieceRules.is_set_piece(s.phase):
+		standing_off = true
+		gap = SetPieceRules.hold_distance(sim, team) + 0.5
+		ball_pos = SetPieceRules.centre(sim)
 	for i: int in s.members(team):
 		if s.players[i].on_feet():
 			line.append(i)
@@ -32,7 +36,7 @@ static func spots(sim: MatchSim, team: int, ball_pos: Vector2, ball_vel: Vector2
 		if s.players[i].pos.distance_squared_to(cover_spot) < s.players[cover].pos.distance_squared_to(cover_spot):
 			cover = i
 	line.erase(cover)
-	out[cover] = _hold(s.players[cover].pos, cover_spot, ball_pos, attack, 0.0 if at_ruck else depth, pitch)
+	out[cover] = _hold(s.players[cover].pos, cover_spot, ball_pos, attack, 0.0 if standing_off else depth, pitch)
 
 	line.sort_custom(func(a: int, b: int) -> bool:
 		var xa := s.players[a].pos.x
@@ -44,7 +48,7 @@ static func spots(sim: MatchSim, team: int, ball_pos: Vector2, ball_vel: Vector2
 	var middle := clampf(ball_pos.x * cfg.line_slide, -maxf(0.0, half - reach), maxf(0.0, half - reach))
 	for n in line.size():
 		var spot := Vector2(middle - reach + spacing * n, ball_pos.y) + attack * gap
-		out[line[n]] = _hold(s.players[line[n]].pos, spot, ball_pos, attack, 0.0 if at_ruck else gap, pitch)
+		out[line[n]] = _hold(s.players[line[n]].pos, spot, ball_pos, attack, 0.0 if standing_off else gap, pitch)
 	return out
 
 

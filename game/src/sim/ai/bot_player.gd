@@ -28,6 +28,9 @@ var _kick_at: int = -1
 var _kick_stage: int = -1
 var _penalty_at: int = -1
 var _creeps: bool = false
+var _piece_ticks: int = 0
+var _piece_error: PackedInt32Array = [0, 0]
+var _piece_stick: Vector2
 
 
 func _init(team: int, config: BotConfig, random_seed: int = 0) -> void:
@@ -54,6 +57,8 @@ func think(sim: MatchSim) -> InputFrame:
 	_penalty_at = -1
 	if s.phase == MatchPhase.Id.RUCK:
 		return _ruck(sim)
+	if SetPieceRules.is_set_piece(s.phase):
+		return _set_piece(sim)
 	var stick: Vector2
 	if s.ball.holder == s.controlled[_team]:
 		stick = _attack(sim)
@@ -174,12 +179,7 @@ func _ruck(sim: MatchSim) -> InputFrame:
 				_wants_extra = false
 				_tap(InputFrame.RIGHT, Vector2.ZERO)
 	elif ruck.winner == _team and ruck.ticks - ruck.won_at >= _base_wait and _held_ticks == 0:
-		var dir := MatchSim.attack_dir(_team)
-		var side := _pass_side(sim, s.players[s.controlled[_team]].pos, dir)
-		if side != 0:
-			_tap(InputFrame.LEFT if side < 0 else InputFrame.RIGHT, Vector2.ZERO)
-		else:
-			stick = dir
+		stick = _play_base(sim)
 	# Without the ball, wait in the defensive line.
 	if _team != (ruck.team if ruck.contested() else ruck.winner):
 		var mine := s.controlled[_team]
@@ -188,6 +188,52 @@ func _ruck(sim: MatchSim) -> InputFrame:
 			var ahead := s.ruck.mark + Vector2(signf(s.players[mine].pos.x - s.ruck.mark.x) * 2.5, 0.0)
 			stick = ((ahead - s.players[mine].pos) * 0.5).limit_length(1.0)
 		elif spots.has(mine):
+			stick = ((spots[mine] - s.players[mine].pos) * 0.5).limit_length(1.0)
+	var buttons := 0
+	if _held_ticks > 0:
+		_held_ticks -= 1
+		buttons = _held_button
+	return InputFrame.create(stick, buttons)
+
+
+## Passes to someone in space, or returns the way to run.
+func _play_base(sim: MatchSim) -> Vector2:
+	var s := sim.state
+	var dir := MatchSim.attack_dir(_team)
+	var side := _pass_side(sim, s.players[s.controlled[_team]].pos, dir)
+	if side == 0:
+		return dir
+	_tap(InputFrame.LEFT if side < 0 else InputFrame.RIGHT, Vector2.ZERO)
+	return Vector2.ZERO
+
+
+func _set_piece(sim: MatchSim) -> InputFrame:
+	var s := sim.state
+	var piece := s.set_piece
+	if piece.ticks < _piece_ticks or piece.ticks <= 1:
+		_held_ticks = 0
+		_base_wait = sim.config.set_piece.release_ticks + _rng.randi_range(_cfg.base_wait_min, _cfg.base_wait_max)
+		for cue in 2:
+			_piece_error[cue] = _rng.randi_range(-_cfg.set_piece_error_ticks, _cfg.set_piece_error_ticks)
+		# Front, middle or back, whichever side of the pitch it is on.
+		var options: Array[Vector2] = [Vector2.LEFT, Vector2.UP, Vector2.RIGHT]
+		_piece_stick = options[_rng.randi_range(0, 2)]
+	_piece_ticks = piece.ticks
+
+	var stick := Vector2.ZERO
+	if piece.contested():
+		if s.phase == MatchPhase.Id.LINEOUT and piece.ticks < piece.cues[0]:
+			stick = _piece_stick
+		for cue in 2:
+			if piece.ticks + 1 == piece.cues[cue] + _piece_error[cue]:
+				_tap(InputFrame.ACTION, Vector2.ZERO)
+	elif piece.winner == _team:
+		if piece.ticks - piece.won_at >= _base_wait and _held_ticks == 0:
+			stick = _play_base(sim)
+	else:
+		var mine := s.controlled[_team]
+		var spots := DefenceLine.spots(sim, _team, s.ball.pos, Vector2.ZERO, MatchSim.attack_dir(1 - _team))
+		if spots.has(mine):
 			stick = ((spots[mine] - s.players[mine].pos) * 0.5).limit_length(1.0)
 	var buttons := 0
 	if _held_ticks > 0:

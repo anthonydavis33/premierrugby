@@ -3,7 +3,7 @@ extends RefCounted
 ## Packs a whole MatchState into one small packet. Positions are centimetres.
 ## The writer and reader must list the same fields in the same order.
 
-const HEADER: int = 111
+const HEADER: int = 128
 const PLAYER: int = 13
 
 
@@ -78,6 +78,20 @@ static func encode(state: MatchState, acked_seq: int) -> PackedByteArray:
 	w.put_u16(mini(kick.stage_at, 65535))
 	w.put_16(roundi(kick.aim * 10000.0))
 	w.put_u8(kick.points)
+	var piece := state.set_piece
+	w.put_u8(piece.team)
+	_put_vec(w, piece.mark)
+	w.put_u16(mini(piece.ticks, 65535))
+	w.put_8(piece.winner)
+	w.put_u8(piece.won_at)
+	for n in 2:
+		w.put_u8(piece.cues[n])
+	for n in 4:
+		w.put_u8(piece.presses[n])
+	# The host is team 0. Its choice stays secret until the throw, so a client cannot peek.
+	var secret := state.phase == MatchPhase.Id.LINEOUT and piece.ticks <= piece.cues[0]
+	w.put_8(SetPiece.Zone.UNKNOWN if secret else piece.picks[0])
+	w.put_8(piece.picks[1])
 	var off := state.offside
 	w.put_u8(off.kind)
 	w.put_u8(off.team)
@@ -185,6 +199,22 @@ static func decode(data: PackedByteArray, team_size: int) -> Snapshot:
 	kick.stage_at = r.get_u16()
 	kick.aim = r.get_16() / 10000.0
 	kick.points = r.get_u8()
+	var piece := state.set_piece
+	piece.team = r.get_u8()
+	piece.mark = _get_vec(r)
+	piece.ticks = r.get_u16()
+	piece.winner = r.get_8()
+	piece.won_at = r.get_u8()
+	for n in 2:
+		piece.cues[n] = r.get_u8()
+	for n in 4:
+		piece.presses[n] = r.get_u8()
+	for n in 2:
+		piece.picks[n] = r.get_8()
+		if piece.picks[n] < SetPiece.Zone.UNKNOWN or piece.picks[n] > SetPiece.Zone.BACK:
+			return null
+	if piece.team >= MatchState.TEAMS or piece.winner < SetPiece.NOBODY or piece.winner >= MatchState.TEAMS:
+		return null
 	var off := state.offside
 	var off_kind := r.get_u8()
 	off.team = r.get_u8()
