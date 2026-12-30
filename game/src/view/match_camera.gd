@@ -4,9 +4,14 @@ extends Camera2D
 ## when the full width fits on screen.
 
 const FOLLOW_RATE: float = 6.0
+const SHAKE_PX: float = 13.0
+## How fast a shake dies down, per second.
+const SHAKE_FADE: float = 2.4
 
 var _limit_m: Vector2
 var _focus_m: Vector2
+var _shake: float = 0.0
+var _time: float = 0.0
 
 
 func setup(pitch: PitchConfig, start_m: Vector2) -> void:
@@ -20,7 +25,15 @@ func setup(pitch: PitchConfig, start_m: Vector2) -> void:
 	make_current()
 
 
+## 0 to 1. Adds to a shake still going on. Squared below, so small ones stay subtle.
+func shake(amount: float) -> void:
+	_shake = minf(1.0, _shake + amount)
+
+
 func follow(target_m: Vector2, delta: float) -> void:
 	var wanted := target_m.clamp(-_limit_m, _limit_m)
 	_focus_m = _focus_m.lerp(wanted, 1.0 - exp(-FOLLOW_RATE * delta))
 	position = _focus_m * ViewScale.PX_PER_M
+	_time += delta
+	_shake = maxf(0.0, _shake - SHAKE_FADE * delta)
+	offset = Vector2(sin(_time * 71.0), sin(_time * 87.0 + 1.0)) * _shake * _shake * SHAKE_PX * MenuSettings.current.shake

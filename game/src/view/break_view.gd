@@ -71,6 +71,7 @@ func _draw_break() -> void:
 
 
 func _text(at: Vector2, text: String, font_size: int, color: Color) -> void:
+	text = Prompts.text(text)
 	var font := ThemeDB.fallback_font
 	at.x -= font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x * 0.5
 	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(0, 0, 0, 0.6))

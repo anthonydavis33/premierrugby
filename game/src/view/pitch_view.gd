@@ -1,57 +1,76 @@
 class_name PitchView
 extends Node2D
-## Draws the pitch from its config. Placeholder art until M9.
+## Grass, lines and corner flags, drawn from the pitch config in art pixels. Drawn once.
 
-const LINE := Color(1, 1, 1, 0.85)
-const FAINT := Color(1, 1, 1, 0.45)
-const GRASS: Array[Color] = [Color("3f8f46"), Color("44984b")]
-const IN_GOAL := Color("37803e")
-const SURROUND := Color("2c6433")
+const GRASS: Texture2D = preload("res://art/grass.png")
+const LINE := Color("eef3e6")
+const FAINT := Color("cfe3c4")
+enum Tile { LIGHT, DARK, IN_GOAL, SURROUND }
 
 var _pitch: PitchConfig
 
 
 func setup(pitch: PitchConfig) -> void:
 	_pitch = pitch
+	scale = Vector2.ONE * ViewScale.ART
 	queue_redraw()
 
 
 func _draw() -> void:
 	if _pitch == null:
 		return
-	var s := ViewScale.PX_PER_M
 	var hx := _pitch.width * 0.5
 	var hy := _pitch.length * 0.5
-	var goal := _pitch.in_goal_depth
-	var outer := _pitch.half_extents_with_runoff() + Vector2(20, 20)
-	var whole := Rect2(Vector2(-hx, -hy - goal) * s, Vector2(hx * 2.0, (hy + goal) * 2.0) * s)
-	draw_rect(Rect2(-outer * s, outer * 2.0 * s), SURROUND)
-	draw_rect(whole, IN_GOAL)
+	var dead := hy + _pitch.in_goal_depth
+	var outer := _pitch.half_extents_with_runoff() + Vector2(12, 12)
+	_tile(Rect2(-outer, outer * 2.0), Tile.SURROUND)
+	_tile(Rect2(-hx, -dead, hx * 2.0, dead * 2.0), Tile.IN_GOAL)
 	var stripes := roundi(_pitch.length / 5.0)
-	var stripe_h := _pitch.length / stripes
+	var deep := _pitch.length / stripes
 	for i in stripes:
-		draw_rect(Rect2(Vector2(-hx, -hy + i * stripe_h) * s, Vector2(hx * 2.0, stripe_h) * s), GRASS[i % 2])
+		_tile(Rect2(-hx, -hy + i * deep, hx * 2.0, deep), Tile.LIGHT if i % 2 == 0 else Tile.DARK)
 
 	# Solid: touch, dead ball, try, 22 and halfway. Dashed: 10 m and the 5 m tramlines.
-	draw_rect(whole, LINE, false, 3.0)
-	for y: float in [-hy, hy]:
-		_line(Vector2(-hx, y), Vector2(hx, y), LINE, 4.0)
-	for y: float in [-hy + 22.0, 0.0, hy - 22.0]:
-		_line(Vector2(-hx, y), Vector2(hx, y), LINE, 2.0)
+	for x: float in [-hx, hx]:
+		_line(Vector2(x, -dead), Vector2(x, dead), 2)
+	for y: float in [-dead, -hy, -hy + 22.0, 0.0, hy - 22.0, hy, dead]:
+		_line(Vector2(-hx, y), Vector2(hx, y), 2)
 	for y: float in [-10.0, 10.0]:
-		_dash(Vector2(-hx, y), Vector2(hx, y))
+		for i in int(hx):
+			_line(Vector2(-hx + i * 2.0 + 0.5, y), Vector2(-hx + i * 2.0 + 1.5, y), 1, FAINT)
 	for x: float in [-hx + 5.0, hx - 5.0]:
-		_dash(Vector2(x, -hy), Vector2(x, hy))
-	# Goalposts, 5.6 m apart.
-	for y: float in [-hy, hy]:
-		_line(Vector2(-2.8, y), Vector2(2.8, y), Color("f4e04d"), 4.0)
-		for x: float in [-2.8, 2.8]:
-			draw_circle(Vector2(x, y) * s, 5.0, Color("f4e04d"))
+		for i in int(hy * 0.5):
+			_line(Vector2(x, -hy + i * 4.0 + 1.0), Vector2(x, -hy + i * 4.0 + 3.0), 1, FAINT)
+	for y: float in [-dead, -hy, hy, dead]:
+		for x: float in [-hx, hx]:
+			_flag(Vector2(x, y))
 
 
-func _line(a: Vector2, b: Vector2, color: Color, width: float) -> void:
-	draw_line(a * ViewScale.PX_PER_M, b * ViewScale.PX_PER_M, color, width)
+func _tile(area_m: Rect2, tile: Tile) -> void:
+	tile_area(self, GRASS, Rect2((area_m.position * ViewScale.ART_PX_PER_M).round(), Vector2.ZERO).expand(
+			(area_m.end * ViewScale.ART_PX_PER_M).round()), tile)
 
 
-func _dash(a: Vector2, b: Vector2) -> void:
-	draw_dashed_line(a * ViewScale.PX_PER_M, b * ViewScale.PX_PER_M, FAINT, 2.0, 24.0)
+## Fills an area with one 64x64 tile from a strip of them.
+static func tile_area(on: CanvasItem, strip: Texture2D, area: Rect2, tile: int) -> void:
+	var y := area.position.y
+	while y < area.end.y:
+		var x := area.position.x
+		while x < area.end.x:
+			var size := Vector2(minf(64, area.end.x - x), minf(64, area.end.y - y))
+			on.draw_texture_rect_region(strip, Rect2(Vector2(x, y), size), Rect2(tile * 64, 0, size.x, size.y))
+			x += 64
+		y += 64
+
+
+func _line(from_m: Vector2, to_m: Vector2, width: int, color: Color = LINE) -> void:
+	var a := (from_m * ViewScale.ART_PX_PER_M).round()
+	var b := (to_m * ViewScale.ART_PX_PER_M).round()
+	draw_rect(Rect2(a, (b - a).max(Vector2(width, width))), color)
+
+
+func _flag(at_m: Vector2) -> void:
+	var at := (at_m * ViewScale.ART_PX_PER_M).round()
+	draw_rect(Rect2(at.x, at.y - 15, 2, 16), SpriteRig.OUTLINE)
+	draw_rect(Rect2(at.x, at.y - 14, 1, 14), LINE)
+	draw_rect(Rect2(at.x + 2, at.y - 14, 6, 5), Color("f2862c"))

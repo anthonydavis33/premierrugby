@@ -31,14 +31,21 @@ func _draw() -> void:
 			continue
 		var at := _frame.positions[i] * ViewScale.PX_PER_M
 		if i == _frame.controlled:
-			draw_arc(at, 24.0, 0.0, TAU, 32, WARN, 4.0)
-			_text(at + Vector2(0, 42), "OFFSIDE", 18, WARN)
+			_ring(at, 24.0, WARN, 4.0)
+			_text(at + Vector2(0, 34), "OFFSIDE", 18, WARN)
 		else:
-			draw_arc(at, 15.0, 0.0, TAU, 24, Color(WARN, 0.7), 2.0)
+			_ring(at, 15.0, Color(WARN, 0.7), 2.0)
 	if _frame.call_offender >= 0:
 		var at := _frame.positions[_frame.call_offender] * ViewScale.PX_PER_M
-		draw_arc(at, 24.0, 0.0, TAU, 32, Color("ff4040"), 4.0)
-		draw_colored_polygon([at + Vector2(0, -28), at + Vector2(-9, -44), at + Vector2(9, -44)], Color("ff4040"))
+		_ring(at, 24.0, Color("ff4040"), 4.0)
+		draw_colored_polygon([at + Vector2(0, -40), at + Vector2(-9, -56), at + Vector2(9, -56)], Color("ff4040"))
+
+
+## A circle lying on the ground.
+func _ring(at: Vector2, radius: float, color: Color, width: float) -> void:
+	draw_set_transform(at, 0.0, GroundView.FLAT)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 32, color, width)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _text(at: Vector2, text: String, size: int, color: Color) -> void:

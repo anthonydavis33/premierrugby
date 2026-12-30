@@ -20,6 +20,8 @@ var ball_pos: Vector2
 var ball_height: float
 ## Index of the carrier, or -1.
 var ball_holder: int = -1
+var ball_mode: BallState.Mode
+var ball_kind: BallState.Kick
 
 ## Which team attacks up the screen. They swap for the second half.
 var up_team: int = 0

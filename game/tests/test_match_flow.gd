@@ -202,7 +202,7 @@ func test_menu_works_with_a_gamepad() -> void:
 	var settings := MenuSettings.new()
 	menu.setup(settings)
 	var seen: Array[String] = []
-	for i in 6:
+	for i in 7:
 		seen.append(String(menu.get_viewport().gui_get_focus_owner().name))
 		if seen[-1] == "Length":
 			await _pad(JOY_BUTTON_A)
@@ -212,7 +212,7 @@ func test_menu_works_with_a_gamepad() -> void:
 			await _pad(JOY_BUTTON_A)
 			await _pad(JOY_BUTTON_B)
 		await _pad(JOY_BUTTON_DPAD_DOWN)
-	check_eq(seen, ["Solo", "Host", "Length", "Address", "Join", "Quit"] as Array[String], "D-pad goes through the menu")
+	check_eq(seen, ["Solo", "Host", "Length", "Shake", "Address", "Join", "Quit"] as Array[String], "D-pad goes through the menu")
 
 
 func _pad(button: JoyButton) -> void:

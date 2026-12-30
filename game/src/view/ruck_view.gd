@@ -26,7 +26,7 @@ func show_state(f: ViewFrame, delta: float) -> void:
 	_shown = lerpf(_shown, target, 1.0 - exp(-14.0 * delta)) if visible else target
 	visible = true
 	_frame = f
-	position = f.ruck.mark * ViewScale.PX_PER_M
+	position = f.ruck.mark * ViewScale.PX_PER_M + Vector2(0, -9)
 	queue_redraw()
 
 

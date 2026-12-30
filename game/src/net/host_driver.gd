@@ -79,6 +79,8 @@ func update_frame(_delta: float, fraction: float) -> void:
 		frame.copy_status(i, p)
 	var ball := sim.state.ball
 	frame.ball_holder = ball.holder
+	frame.ball_mode = ball.mode
+	frame.ball_kind = ball.kind
 	frame.ball_height = ball.height()
 	frame.ball_pos = frame.ball_spot(ball, _previous_ball.lerp(ball.pos, fraction))
 

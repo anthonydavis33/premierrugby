@@ -12,7 +12,12 @@ var _config: MatchConfig
 @onready var _pitch: PitchView = $PitchView
 @onready var _players: Node2D = $Players
 @onready var _camera: MatchCamera = $MatchCamera
-@onready var _ball: BallView = $BallView
+@onready var _ball: BallView = $Players/BallView
+@onready var _crowd: CrowdView = $CrowdView
+@onready var _ground: GroundView = $GroundView
+@onready var _effects: EffectsView = $EffectsView
+@onready var _feel: MatchFeel = $MatchFeel
+@onready var _stamina: StaminaView = $StaminaView
 @onready var _hud: MatchHud = $HUD
 @onready var _ruck: RuckView = $RuckView
 @onready var _kick: KickView = $KickView
@@ -28,6 +33,10 @@ func setup(config: MatchConfig, net: NetConfig, session: NetSession, team: int, 
 	driver.setup(config, net, session, team, source)
 	add_child(driver)
 	_pitch.setup(config.pitch)
+	_crowd.setup(config.pitch)
+	for posts: Sprite2D in [$Players/PostsTop, $Players/PostsBottom]:
+		posts.scale = Vector2.ONE * ViewScale.ART
+		posts.position.y = config.pitch.length * (-0.5 if posts.name == "PostsTop" else 0.5) * ViewScale.PX_PER_M
 	_ruck.setup(config.ruck)
 	_kick.setup(config)
 	_offside.setup(config.pitch)
@@ -37,11 +46,13 @@ func setup(config: MatchConfig, net: NetConfig, session: NetSession, team: int, 
 		var owner_team := i / config.team_size
 		var view: PlayerView = PLAYER_VIEW.instantiate()
 		_players.add_child(view)
-		view.setup(i % config.team_size + 1, ViewScale.TEAM_COLORS[owner_team])
+		view.setup(i, ViewScale.TEAM_COLORS[owner_team])
 		_views.append(view)
+	_ground.setup(_views)
 	driver.update_frame(0.0, 1.0)
 	_camera.setup(config.pitch, driver.frame.ball_pos)
 	_hud.setup(team, config)
+	_feel.setup(config, _views, _effects, _camera, _crowd)
 
 
 func _process(delta: float) -> void:
@@ -50,16 +61,21 @@ func _process(delta: float) -> void:
 	driver.update_frame(delta, Engine.get_physics_interpolation_fraction())
 	# Everything below draws the frame as turned for this half.
 	var f := driver.frame.on_screen()
+	# First, so a hit stop starts on the frame of the hit.
+	_feel.update(f, delta)
 	for i in _views.size():
-		_views[i].show_state(f.positions[i], f.facings[i], f.staminas[i], f.exhausted[i] != 0,
-				i == f.controlled, f.actions[i] as PlayerState.Action, f.lifts[i])
-	_ball.show_state(f.ball_pos, f.ball_height, f.ball_holder != BallState.NOBODY, delta)
+		_views[i].show_state(f, i, delta)
+	_ground.show_state(f)
+	_stamina.show_state(f, _views[f.controlled].shown_m)
+	_ball.show_state(f, delta)
+	if _views.any(func(v: PlayerView) -> bool: return v.is_frozen_with_ball()):
+		_ball.visible = false
 	_ruck.show_state(f, delta)
 	_kick.show_state(f)
 	_offside.show_state(f)
 	_set_piece.show_state(f)
 	var session := driver.session
-	_hud.show_state(f, _config.pitch, session.reconnect_seconds() if session.status == NetSession.Status.LOST else -1)
+	_hud.show_state(f, _config.pitch, session.reconnect_seconds() if session.status == NetSession.Status.LOST else -1, delta)
 	# Mostly the ball, leaning towards the player you run.
 	var focus := f.ball_pos.lerp(f.positions[f.controlled], CAMERA_PLAYER_WEIGHT)
 	if f.set_kick != null or (f.call_id != Stoppage.Call.NONE and f.call_next == Stoppage.Next.CONVERSION):

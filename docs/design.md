@@ -109,6 +109,18 @@
   moment after two seconds to get ready. A secret from the host lets only the same person back in. Leaving on purpose
   ends the match at once and nobody is given the win. A match cannot survive the host's game closing.
 - **AI after time (M8):** if it is ahead with the ball, it kicks it out.
+- **Art size (M9):** 960x540 base, 32x32 player frames about 20 pixels wide, same 40 m view as before. Sprites sit on the art
+  pixel grid of their own node, while movement and text use the full window, so slow movement does not jitter.
+- **Window sizes (M9):** exact at 1080p and 4K. Elsewhere the shader blends only the edges between art pixels.
+- **Tilted camera (M9):** only for drawing. Things on the ground are squashed to half height and things off the ground
+  move up the screen. The sim is still flat.
+- **Sprites from a rig (M9):** a script poses a figure made of balls and renders each frame, so a new pose costs a few lines.
+- **Hit stop (M9):** only the players in the tackle pause, only on screen, and they slide back into place. The match never
+  pauses, so it is the same for both people and does not affect prediction.
+- **Events (M9):** effects, sound and rumble come from comparing drawn frames, not from the sim, so the host and the client
+  work the same way and nothing extra is sent.
+- **Sound with two windows (M9):** only the window in use makes sound.
+- **Tips (M9):** each situation is explained the first two times it comes up. The line of buttons is always there.
 - **Snapshot size:** 326 bytes since M8, still one small packet.
 - **Passing (M2):** with the ball, LB passes left and RB right on screen. Tap for the nearest teammate, hold to skip one.
   A pass pressed while the ball is in the air is thrown on the catch. Control follows the ball.

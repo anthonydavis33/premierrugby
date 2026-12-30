@@ -11,6 +11,23 @@
 [ext_resource type="Script" path="res://src/view/set_piece_view.gd" id="9"]
 [ext_resource type="Script" path="res://src/view/scoreboard.gd" id="10"]
 [ext_resource type="Script" path="res://src/view/break_view.gd" id="11"]
+[ext_resource type="Script" path="res://src/view/crowd_view.gd" id="12"]
+[ext_resource type="Script" path="res://src/view/ground_view.gd" id="13"]
+[ext_resource type="Script" path="res://src/view/stamina_view.gd" id="14"]
+[ext_resource type="Texture2D" path="res://art/posts.png" id="15"]
+[ext_resource type="Material" path="res://art/pixel_material.tres" id="16"]
+[ext_resource type="Script" path="res://src/feel/effects_view.gd" id="17"]
+[ext_resource type="Script" path="res://src/feel/match_feel.gd" id="18"]
+[ext_resource type="Script" path="res://src/feel/coach.gd" id="19"]
+
+[sub_resource type="StyleBoxFlat" id="tip"]
+bg_color = Color(0.05, 0.07, 0.09, 0.88)
+border_color = Color(1, 0.882, 0.302, 1)
+border_width_left = 5
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
 
 [node name="Match" type="Node2D"]
 script = ExtResource("1")
@@ -18,9 +35,36 @@ script = ExtResource("1")
 [node name="PitchView" type="Node2D" parent="."]
 script = ExtResource("2")
 
-[node name="Players" type="Node2D" parent="."]
+[node name="CrowdView" type="Node2D" parent="."]
+script = ExtResource("12")
 
-[node name="BallView" parent="." instance=ExtResource("4")]
+[node name="GroundView" type="Node2D" parent="."]
+script = ExtResource("13")
+
+[node name="Players" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="BallView" parent="Players" instance=ExtResource("4")]
+
+[node name="PostsTop" type="Sprite2D" parent="Players"]
+material = ExtResource("16")
+texture = ExtResource("15")
+offset = Vector2(0, -47)
+
+[node name="PostsBottom" type="Sprite2D" parent="Players"]
+material = ExtResource("16")
+texture = ExtResource("15")
+offset = Vector2(0, -47)
+
+[node name="EffectsView" type="Node2D" parent="."]
+script = ExtResource("17")
+
+[node name="MatchFeel" type="Node" parent="."]
+script = ExtResource("18")
+
+[node name="StaminaView" type="Node2D" parent="."]
+z_index = 3
+script = ExtResource("14")
 
 [node name="OffsideView" type="Node2D" parent="."]
 script = ExtResource("8")
@@ -103,6 +147,33 @@ theme_override_constants/outline_size = 6
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.7)
 theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
+
+[node name="Coach" type="PanelContainer" parent="HUD"]
+visible = false
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -140.0
+offset_right = 300.0
+offset_bottom = -52.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("tip")
+script = ExtResource("19")
+
+[node name="Lines" type="VBoxContainer" parent="HUD/Coach"]
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="HUD/Coach/Lines"]
+theme_override_colors/font_color = Color(1, 0.882, 0.302, 1)
+theme_override_font_sizes/font_size = 20
+
+[node name="Text" type="Label" parent="HUD/Coach/Lines"]
+custom_minimum_size = Vector2(560, 0)
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
 
 [node name="Break" type="Control" parent="HUD"]
 anchors_preset = 15

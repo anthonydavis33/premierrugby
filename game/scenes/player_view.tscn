@@ -1,15 +1,12 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/view/player_view.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/player.png" id="2"]
+[ext_resource type="Material" path="res://art/pixel_material.tres" id="3"]
 
 [node name="PlayerView" type="Node2D"]
 script = ExtResource("1")
 
-[node name="Number" type="Label" parent="."]
-offset_left = -14.0
-offset_top = -12.0
-offset_right = 14.0
-offset_bottom = 12.0
-theme_override_font_sizes/font_size = 14
-horizontal_alignment = 1
-vertical_alignment = 1
+[node name="Sprite" type="Sprite2D" parent="."]
+material = ExtResource("3")
+texture = ExtResource("2")

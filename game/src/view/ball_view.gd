@@ -1,30 +1,29 @@
 class_name BallView
 extends Node2D
-## Placeholder ball: an oval with a shadow that separates as it rises.
+## The ball while nobody is carrying it. Carried, it is part of the player's sprite.
 
-var _height: float = 0.0
-var _angle: float = 0.0
+## Turns per metre travelled.
+const SPIN: float = 0.16
 
+var _turn: float = 0.0
+var _last_m: Vector2
 
-func show_state(pos_m: Vector2, height_m: float, carried: bool, delta: float) -> void:
-	var before := position
-	position = pos_m * ViewScale.PX_PER_M
-	_height = height_m * ViewScale.PX_PER_M * 0.6
-	if carried:
-		_angle = 0.4
-	else:
-		_angle += minf(before.distance_to(position) * 0.06, delta * 25.0)
-	queue_redraw()
+@onready var _sprite: Sprite2D = $Sprite
 
 
-func _draw() -> void:
-	if _height > 1.0:
-		_oval(Vector2(0, 3), Color(0, 0, 0, 0.3), 1.0)
-	_oval(Vector2(0, -_height), Color("3a2413"), 1.35)
-	_oval(Vector2(0, -_height), Color("f3e3c0"), 1.0)
+func _ready() -> void:
+	_sprite.scale = Vector2.ONE * ViewScale.ART
 
 
-func _oval(at: Vector2, color: Color, size: float) -> void:
-	draw_set_transform(at, _angle, Vector2(1.55, 1.0) * size)
-	draw_circle(Vector2.ZERO, 5.0, color)
-	draw_set_transform(Vector2.ZERO)
+func show_state(f: ViewFrame, delta: float) -> void:
+	position = f.ball_pos * ViewScale.PX_PER_M
+	# The tick after a throw it is still in their hands.
+	visible = f.ball_holder == BallState.NOBODY
+	var moved := f.ball_pos.distance_to(_last_m)
+	_last_m = f.ball_pos
+	if moved < 2.0 and delta > 0.0:
+		_turn += minf(moved * SPIN, delta * 5.0)
+	_sprite.frame = int(fposmod(_turn * 2.0, 1.0) * 8.0) % 8
+	_sprite.offset = Vector2(0, -4.0 - f.ball_height * ViewScale.UP_ART_PX)
+	# High balls pass over everyone. Low ones are sorted with the players.
+	z_index = 4 if f.ball_height > 1.8 else 0

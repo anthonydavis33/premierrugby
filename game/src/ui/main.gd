@@ -17,12 +17,14 @@ const LOSS_STEPS: Array[float] = [0.0, 0.02, 0.05, 0.1]
 
 var match_screen: MatchScreen
 var _connect_screen: ConnectScreen
-var _input: DeviceInput
+var _source: DeviceInput
 var _port: int
 ## --bot: the AI plays for this window. Only works on the host.
 var _bot_plays_here: bool = false
 var _solo: bool = false
 var _settings := MenuSettings.new()
+## Two windows on one computer would play everything twice, so only the one in use makes sound.
+var _focused: bool = true
 ## match_config with the chosen match length.
 var _config: MatchConfig
 ## --half: minutes, overriding the menu. 0 if not given.
@@ -36,11 +38,15 @@ var _leave_pressed_ms: int = -LEAVE_WINDOW_MS
 
 func _ready() -> void:
 	var options := _parse_options(OS.get_cmdline_user_args())
+	MenuSettings.current = _settings
 	_settings.load_from()
+	_settings.tips_path = MenuSettings.PATH
+	Prompts.setup(options.get("pad", ""))
+	_overlay.visible = options.has("rtt")
 	_half_option = clampf(float(options.get("half", "0")), 0.0, 15.0)
 	_port = int(options.get("port", str(net_config.default_port)))
 	_bot_plays_here = options.has("bot")
-	_input = DeviceInput.new(options.get("pad", ""))
+	_source = DeviceInput.new(options.get("pad", ""))
 	_session.conditioner.round_trip_ms = clampf(float(options.get("rtt", "0")), 0.0, 1000.0)
 	_session.conditioner.loss = clampf(float(options.get("loss", "0")) / 100.0, 0.0, 0.5)
 	_session.waiting.connect(_on_waiting)
@@ -95,6 +101,15 @@ func _start_join(target: String) -> void:
 	_session.join(EnetBackend.new(_port), match_config.fingerprint(), target)
 
 
+func _input(event: InputEvent) -> void:
+	Prompts.notice(event)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_focused = what == NOTIFICATION_APPLICATION_FOCUS_IN
+
+
 func _clear_screen() -> void:
 	for child in _screen.get_children():
 		child.queue_free()
@@ -113,7 +128,7 @@ func _show_connect_screen(message: String) -> void:
 	_connect_screen.join_requested.connect(_start_join)
 	_connect_screen.cancel_requested.connect(_leave)
 	# Only remember what was chosen in the menu, not launch options.
-	for chosen: Signal in [_connect_screen.solo_requested, _connect_screen.host_requested]:
+	for chosen: Signal in [_connect_screen.solo_requested, _connect_screen.host_requested, _connect_screen.settings_changed]:
 		chosen.connect(_settings.save_to)
 	_connect_screen.join_requested.connect(func(_target: String) -> void: _settings.save_to())
 	_connect_screen.show_status(message)
@@ -132,7 +147,7 @@ func _on_match_ready(team: int) -> void:
 	_clear_screen()
 	match_screen = MATCH_SCREEN.instantiate()
 	_screen.add_child(match_screen)
-	match_screen.setup(_config, net_config, _session, team, _input)
+	match_screen.setup(_config, net_config, _session, team, _source)
 	var host := match_screen.driver as HostDriver
 	if host != null and _solo:
 		host.bots[1 - team] = BotPlayer.new(1 - team, bot_config)
@@ -147,7 +162,7 @@ func _ask_to_leave() -> void:
 		_leave()
 		return
 	_leave_pressed_ms = now
-	match_screen.show_notice("Press Esc / Back again to leave the match")
+	match_screen.show_notice(Prompts.text("Press Esc / Back again to leave the match"))
 
 
 func _input_next(steps: Array[float], current: float) -> float:
@@ -174,6 +189,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	AudioServer.set_bus_volume_linear(0, _settings.sound if _focused else 0.0)
 	if match_screen != null and Time.get_ticks_msec() - _leave_pressed_ms > LEAVE_WINDOW_MS:
 		match_screen.show_notice("")
 	if not _overlay.visible:

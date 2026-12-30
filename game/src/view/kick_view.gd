@@ -24,8 +24,10 @@ func _draw() -> void:
 		return
 	if _frame.landing.is_finite():
 		var at := _frame.landing * ViewScale.PX_PER_M
-		draw_arc(at, 10.0 + minf(_frame.ball_height, 8.0) * 4.0, 0.0, TAU, 32, Color(1, 1, 1, 0.55), 2.0)
-		draw_circle(at, 3.0, Color(1, 1, 1, 0.8))
+		draw_set_transform(at, 0.0, GroundView.FLAT)
+		draw_arc(Vector2.ZERO, 12.0 + minf(_frame.ball_height, 8.0) * 5.0, 0.0, TAU, 32, Color(1, 1, 1, 0.7), 3.0)
+		draw_circle(Vector2.ZERO, 4.0, Color(1, 1, 1, 0.85))
+		draw_set_transform(Vector2.ZERO)
 	if _frame.kick_marker.is_finite():
 		_draw_marker()
 	if _frame.set_kick != null and _frame.set_kick.stage != SetKick.Stage.FLYING:
@@ -36,9 +38,11 @@ func _draw_marker() -> void:
 	var from := _frame.positions[_frame.controlled] * ViewScale.PX_PER_M
 	var to := _frame.kick_marker * ViewScale.PX_PER_M
 	draw_dashed_line(from, to, Color("ffe14d", 0.7), 2.0, 10.0)
-	draw_arc(to, 11.0, 0.0, TAU, 24, Color("ffe14d"), 3.0)
-	for d: Vector2 in [Vector2(6, 6), Vector2(6, -6)]:
-		draw_line(to - d, to + d, Color("ffe14d"), 3.0)
+	draw_set_transform(to, 0.0, GroundView.FLAT)
+	draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 24, Color("ffe14d"), 3.5)
+	for d: Vector2 in [Vector2(7, 7), Vector2(7, -7)]:
+		draw_line(-d, d, Color("ffe14d"), 3.5)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_conversion() -> void:

@@ -2,7 +2,7 @@
 
 2D top-down arcade rugby sevens, online 1v1. Built with **Godot 4.7.2 stable** (standard build, GDScript).
 
-Status: milestone 8, full match. The plan and design decisions are in [docs/design.md](docs/design.md).
+Status: version 1 is complete (milestones 1 to 9). The plan and design decisions are in [docs/design.md](docs/design.md).
 
 ## Run it
 
@@ -64,7 +64,23 @@ Launch options go after `--`: `--solo`, `--bot` (the AI plays for the host), `--
 | Half time and full time: carry on, or rematch (both must press) | A | Space |
 | Leave match (press twice during play) | Back / Select | Esc |
 
-Debug: F1 overlay, F2 fake latency (host), F3 fake loss (host), F4 prediction on/off (client).
+The game shows prompts for whichever you used last. Sound, shake, rumble and first-match tips are set in the menu.
+
+Debug: F1 overlay (off unless you use `--rtt`), F2 fake latency (host), F3 fake loss (host), F4 prediction on/off (client).
+
+## Art and sound
+
+Everything in `game/art` and `game/audio` is made by scripts, and the game only reads the PNG and WAV files. Repaint or replace
+any of them by hand, keeping the names and sizes. To make them all again, overwriting your changes:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\make_art.ps1
+```
+
+- Art is drawn for a 960x540 screen, 13.5 pixels to a metre. Players are 32x32 frames.
+- In `player.png`, magenta, cyan and yellow are swapped for shirt, skin and hair by `src/art/team_sprite.gdshader`.
+- Poses are in `src/art/player_poses.gd`. Each pose is drawn in all eight directions.
+- How hits, shake, rumble and sound respond is all in `src/feel/match_feel.gd`.
 
 ## Test
 

@@ -46,6 +46,11 @@ const NEXT: Dictionary[Stoppage.Next, String] = {
 @onready var _scoreboard: Scoreboard = $Scoreboard
 @onready var _break: BreakView = $Break
 @onready var _notice: Label = $Notice
+@onready var _coach: Coach = $Coach
+
+var _last_call: Stoppage.Call = Stoppage.Call.NONE
+var _pop: float = 0.0
+
 @onready var _team: Label = $TeamLabel
 @onready var _call: Label = $Call
 @onready var _call_detail: Label = $Call/Detail
@@ -62,7 +67,13 @@ func show_notice(text: String) -> void:
 	_notice.text = text
 
 
-func show_state(f: ViewFrame, pitch: PitchConfig, reconnect_seconds: int) -> void:
+func show_state(f: ViewFrame, pitch: PitchConfig, reconnect_seconds: int, delta: float) -> void:
+	_coach.show_state(f, pitch, delta)
+	# A new call lands big and settles.
+	if f.call_id != _last_call:
+		_last_call = f.call_id
+		_pop = 0.9 if f.call_id == Stoppage.Call.TRY else 0.35
+	_pop *= exp(-12.0 * delta)
 	_scoreboard.show_state(f)
 	_break.show_state(f, reconnect_seconds)
 	_team.text = "You are %s, attacking %s" % [
@@ -72,7 +83,7 @@ func show_state(f: ViewFrame, pitch: PitchConfig, reconnect_seconds: int) -> voi
 		# Small and out of the way while a penalty is being aimed.
 		var small := f.penalty != null
 		_call.pivot_offset = Vector2(_call.size.x * 0.5, 0.0)
-		_call.scale = Vector2.ONE * (0.5 if small else 1.0)
+		_call.scale = Vector2.ONE * ((0.5 if small else 1.0) + _pop)
 		_call.anchor_top = 0.17 if small else 0.25
 		_call.anchor_bottom = _call.anchor_top
 		_call.text = CALLS[f.call_id]
@@ -122,11 +133,12 @@ func show_state(f: ViewFrame, pitch: PitchConfig, reconnect_seconds: int) -> voi
 		if pitch.in_goal_for(f.positions[f.controlled], f.attack_dir(f.local_team)):
 			_hint.text = "A / Space: score the try"
 		else:
-			_hint.text = "LB / Q: pass left     RB / E: pass right     hold: long pass     hold X / J: punt     B / K: grubber     Y / L: drop goal"
+			_hint.text = "LB / Q: pass left     RB / E: pass right     hold: long     RT / Shift: sprint     hold X / J: punt     B / K: grubber     Y / L: drop goal"
 	elif f.offside[f.controlled] != 0:
 		_hint.text = "OFFSIDE: get back, and do not tackle or touch the ball     LB / Q: switch player"
 	else:
-		_hint.text = "A / Space: tackle     keep holding: big hit     LB / Q: switch player"
+		_hint.text = "A / Space: tackle     keep holding: big hit     LB / Q: switch player     RT / Shift: sprint"
+	_hint.text = Prompts.text(_hint.text)
 
 
 func _set_piece_hint(f: ViewFrame) -> String:

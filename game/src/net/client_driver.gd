@@ -160,6 +160,8 @@ func _update_ball(past: float, fraction: float, decay: float) -> void:
 		if _snaps.size() > 1 and _snaps[1].ball.mode == ball.mode:
 			loose_pos = ball.pos.lerp(_snaps[1].ball.pos, clampf((past - a.tick) / (_snaps[1].tick - a.tick), 0.0, 1.0))
 	frame.ball_holder = ball.holder
+	frame.ball_mode = ball.mode
+	frame.ball_kind = ball.kind
 	var height := ball.height()
 	var spot := frame.ball_spot(ball, loose_pos)
 	# Finding out where their lineout throw is going also moves the ball.
