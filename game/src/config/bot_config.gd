@@ -6,7 +6,7 @@ extends Resource
 @export var reaction_ticks: int = 12
 ## How long it takes to go for someone who has just caught the ball, picked between these each time.
 ## Below the catch window (24) the tackle can force a knock-on.
-@export var notice_ticks_min: int = 14
+@export var notice_ticks_min: int = 18
 @export var notice_ticks_max: int = 36
 ## Largest error when aiming a tackle, in degrees. Higher is easier.
 @export var tackle_error_degrees: float = 22.0
@@ -19,6 +19,16 @@ extends Resource
 @export var receiver_space: float = 6.0
 @export var pass_cooldown_ticks: int = 35
 @export var switch_cooldown_ticks: int = 30
+
+@export_group("Kicking")
+## Chance per second of kicking from its own half, and of a drop goal in range.
+@export var punt_chance: float = 0.14
+@export var grubber_chance: float = 0.08
+@export var drop_goal_chance: float = 0.15
+## It only starts a kick with this much room, in metres.
+@export var kick_space: float = 6.5
+## Largest timing error on each conversion press.
+@export var conversion_error_ticks: int = 8
 
 @export_group("Rucks")
 ## Largest timing error when pressing on a beat. Presses more than 4 ticks out miss it. Higher is easier.

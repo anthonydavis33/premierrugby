@@ -25,7 +25,10 @@ func step(sim: MatchSim, inputs: Array[InputFrame], only_team: int) -> void:
 			return
 	for team in MatchState.TEAMS:
 		AutoSwitch.check(sim, team, just_caught)
-	RefereeRules.check_try(sim)
+	KickRules.check_drop_goal(sim)
+	KickRules.check_kickoff(sim)
+	if not sim.state.stoppage.active():
+		RefereeRules.check_try(sim)
 	if not sim.state.stoppage.active():
 		RefereeRules.check_out_of_play(sim)
 
@@ -35,6 +38,10 @@ func _buttons(sim: MatchSim, team: int, input: InputFrame) -> void:
 	var ball := s.ball
 	var carrying := ball.mode == BallState.Mode.CARRIED and ball.holder == s.controlled[team]
 	var pass_coming := ball.mode == BallState.Mode.PASS and ball.last_team == team
+	if not carrying:
+		s.kick_kind[team] = 0
+	elif s.players[ball.holder].is_free() and KickRules.charge(sim, team, input):
+		return
 	if carrying or pass_coming:
 		# A pass pressed while the ball is still in the air is thrown as soon as it is caught.
 		if sim.pressed(team, input, InputFrame.LEFT):
@@ -46,21 +53,31 @@ func _buttons(sim: MatchSim, team: int, input: InputFrame) -> void:
 		s.pass_side[team] = 0
 		if sim.pressed(team, input, InputFrame.LEFT):
 			sim.switch_lock[team] = sim.config.ai.switch_lock_ticks
-			s.controlled[team] = PlayerSwitcher.pick(s, team, input.move(), ball.pos, sim.config.movement)
+			s.controlled[team] = PlayerSwitcher.pick(s, team, input.move(), KickRules.landing(ball, sim.config.kick), sim.config.movement)
 
 	var p := s.players[s.controlled[team]]
 	if not p.is_free() or not sim.pressed(team, input, InputFrame.ACTION):
 		return
 	if carrying:
-		if ball.mode == BallState.Mode.CARRIED and sim.config.pitch.in_goal_for(p.pos, MatchSim.attack_dir(team)):
+		if ball.mode == BallState.Mode.CARRIED and _in_any_goal(sim, p.pos):
 			p.start_action(PlayerState.Action.GROUNDING, sim.config.play.dive_ticks)
+	elif _in_any_goal(sim, ball.pos) and (ball.mode == BallState.Mode.LOOSE or ball.mode == BallState.Mode.KICK) \
+			and ball.z < 1.0 and p.pos.distance_to(ball.pos) < sim.config.play.ground_reach:
+		BallRules.give(sim, s.controlled[team], false)
+		p.start_action(PlayerState.Action.GROUNDING, sim.config.play.dive_ticks)
 	elif not pass_coming:
 		if input.move().length() > 0.3:
 			p.facing = input.move().angle()
 		p.start_action(PlayerState.Action.LUNGE, sim.config.play.lunge_ticks)
 
 
+## Over either try line: grounding it is a try at one end and makes it dead at the other.
+static func _in_any_goal(sim: MatchSim, pos: Vector2) -> bool:
+	return sim.config.pitch.in_goal_for(pos, Vector2.UP) or sim.config.pitch.in_goal_for(pos, Vector2.DOWN)
+
+
 static func start_pass(s: MatchState, team: int, side: int) -> void:
+	s.kick_kind[team] = 0
 	s.pass_side[team] = side
 	s.pass_ticks[team] = 0
 	s.pass_released[team] = 0
@@ -87,8 +104,10 @@ func _move_team(sim: MatchSim, team: int, input: InputFrame) -> void:
 	var mine := sim.state.controlled[team]
 	var p := sim.state.players[mine]
 	if p.is_free():
-		PlayerMotor.step(p, input.move(), input.held(InputFrame.SPRINT), sim.config.movement, MatchSim.DT,
-				sim.config.play.carry_speed_scale if mine == sim.state.ball.holder else 1.0)
+		var kicking := sim.state.kick_kind[team] != 0
+		var speed := sim.config.play.carry_speed_scale if mine == sim.state.ball.holder else 1.0
+		PlayerMotor.step(p, input.move(), input.held(InputFrame.SPRINT) and not kicking, sim.config.movement, MatchSim.DT,
+				sim.config.kick.charge_speed_scale if kicking else speed)
 	else:
 		PlayerMotor.step_action(p, sim.config.movement, sim.config.play, MatchSim.DT)
 	TeamAi.move(sim, team)

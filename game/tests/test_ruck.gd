@@ -8,7 +8,7 @@ var sim: MatchSim
 ## Both lines in place, then a tackle on the Red carrier at halfway.
 func _start(authority: bool = true) -> void:
 	sim = MatchSim.new(sevens())
-	sim.begin_match()
+	RefereeRules.blow(sim, Stoppage.Call.START, 0, Vector2.ZERO)
 	while sim.state.stoppage.active():
 		_step()
 	_step(_none(), _none(), 60)

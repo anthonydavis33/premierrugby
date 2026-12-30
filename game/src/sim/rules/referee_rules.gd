@@ -3,13 +3,15 @@ extends RefCounted
 ## Stops play, awards tries, and restarts.
 
 
-## team gets the ball at the mark.
-static func blow(sim: MatchSim, call_id: Stoppage.Call, team: int, where: Vector2) -> void:
+## team gets the ball at the mark, or takes the kick if next says so.
+static func blow(sim: MatchSim, call_id: Stoppage.Call, team: int, where: Vector2,
+		next: Stoppage.Next = Stoppage.Next.BALL_IN_HAND) -> void:
 	var play := sim.config.play
 	var pitch := sim.config.pitch
 	var stop := sim.state.stoppage
 	stop.call_id = call_id
 	stop.team = team
+	stop.next = next
 	var limit := Vector2(pitch.width, pitch.length) * 0.5 - Vector2.ONE * play.mark_margin
 	stop.mark = where.clamp(-limit, limit)
 	match call_id:
@@ -25,27 +27,56 @@ static func blow(sim: MatchSim, call_id: Stoppage.Call, team: int, where: Vector
 		stop.restart_player = sim.state.first_of(team)
 	for t in MatchState.TEAMS:
 		sim.state.pass_side[t] = 0
+		sim.state.kick_kind[t] = 0
+	# Stoppages are run by open play, whichever phase the whistle went in.
+	if sim.state.phase != MatchPhase.Id.OPEN_PLAY:
+		sim.enter_phase(MatchPhase.Id.OPEN_PLAY)
 
 
-## Carrying the ball out, or letting it roll out, gives it to the other team.
 static func check_out_of_play(sim: MatchSim) -> void:
 	var ball := sim.state.ball
-	if ball.last_team == BallState.NOBODY or sim.config.pitch.in_play(ball.pos):
+	var pitch := sim.config.pitch
+	if ball.last_team == BallState.NOBODY or pitch.in_play(ball.pos):
 		return
-	var sideways := absf(ball.pos.x) > sim.config.pitch.width * 0.5
-	blow(sim, Stoppage.Call.INTO_TOUCH if sideways else Stoppage.Call.DEAD_BALL, 1 - ball.last_team, ball.pos)
+	var other := 1 - ball.last_team
+	if ball.kind == BallState.Kick.KICKOFF and ball.bounces == 0:
+		KickRules.bad_kickoff(sim)
+	elif absf(ball.pos.y) > pitch.length * 0.5:
+		_dead_in_goal(sim)
+	elif ball.mode == BallState.Mode.KICK and ball.bounces == 0 \
+			and ball.kicked_from.dot(MatchSim.attack_dir(other)) < pitch.length * 0.5 - pitch.kick_line:
+		# Straight out from outside your own 22: no ground gained.
+		blow(sim, Stoppage.Call.OUT_ON_THE_FULL, other, ball.kicked_from)
+	else:
+		blow(sim, Stoppage.Call.INTO_TOUCH, other, ball.pos)
 
 
+## Dead over a try line. If the other team put it there, the defenders restart from their line.
+## If they took it back themselves, the attackers get it 5 m out.
+static func _dead_in_goal(sim: MatchSim) -> void:
+	var ball := sim.state.ball
+	var defenders := 1 if ball.pos.y < 0.0 else 0
+	var by := ball.in_goal_by if ball.in_goal_by != BallState.NOBODY else ball.last_team
+	blow(sim, Stoppage.Call.DEAD_BALL, 1 - defenders if by == defenders else defenders, ball.pos)
+
+
+## Grounding the ball in goal scores at one end and makes it dead at the other.
 static func check_try(sim: MatchSim) -> void:
 	var ball := sim.state.ball
 	if ball.mode != BallState.Mode.CARRIED:
 		return
 	var p := sim.state.players[ball.holder]
 	var team := sim.state.team_of(ball.holder)
-	if p.action == PlayerState.Action.GROUNDING and p.action_ticks <= 1 \
-			and sim.config.pitch.in_goal_for(p.pos, MatchSim.attack_dir(team)):
+	if p.action != PlayerState.Action.GROUNDING or p.action_ticks > 1:
+		return
+	if sim.config.pitch.in_goal_for(p.pos, MatchSim.attack_dir(team)):
 		sim.state.scores[team] += sim.config.play.try_points
-		blow(sim, Stoppage.Call.TRY, 1 - team, Vector2.ZERO)
+		blow(sim, Stoppage.Call.TRY, team, Vector2.ZERO, Stoppage.Next.CONVERSION)
+		sim.state.stoppage.mark = ConversionRules.spot_for(sim, team, p.pos)
+		# Whoever scored takes the kick.
+		sim.state.stoppage.restart_player = ball.holder
+	elif sim.config.pitch.in_goal_for(p.pos, -MatchSim.attack_dir(team)):
+		_dead_in_goal(sim)
 
 
 static func step_stoppage(sim: MatchSim) -> void:
@@ -83,6 +114,14 @@ static func step_stoppage(sim: MatchSim) -> void:
 			s.players[i].vel = Vector2.ZERO
 		BallRules.give(sim, stop.restart_player, false)
 		s.controlled[1 - stop.team] = s.nearest(1 - stop.team, stop.mark)
+		match stop.next:
+			Stoppage.Next.KICKOFF:
+				# Receive with someone deep, in the middle.
+				var deep := stop.mark + MatchSim.attack_dir(stop.team) * play.kickoff_deep
+				s.controlled[1 - stop.team] = s.nearest(1 - stop.team, deep)
+				KickoffRules.begin(sim, stop.team, stop.restart_player)
+			Stoppage.Next.CONVERSION:
+				ConversionRules.begin(sim, stop.team, stop.restart_player)
 
 
 static func _restart_spots(sim: MatchSim) -> Dictionary[int, Vector2]:
@@ -93,6 +132,8 @@ static func _restart_spots(sim: MatchSim) -> Dictionary[int, Vector2]:
 	var attack := MatchSim.attack_dir(stop.team)
 	var receivers := s.members(stop.team)
 	receivers.erase(stop.restart_player)
+	if stop.next != Stoppage.Next.BALL_IN_HAND:
+		return _kick_spots(sim, receivers)
 	var out := AttackLine.spots(s, receivers, stop.mark, attack, pitch, play)
 	out[stop.restart_player] = stop.mark
 	# The other team spreads across the pitch in a flat line, in their current left to right order.
@@ -106,3 +147,32 @@ static func _restart_spots(sim: MatchSim) -> Dictionary[int, Vector2]:
 		var x := -pitch.width * 0.5 + gap * (n + 0.5)
 		out[others[n]] = Vector2(x, stop.mark.y + attack.y * play.defence_distance)
 	return out
+
+
+## Kickoff: kickers level behind the ball, receivers in a front and a deep row.
+## Conversion: kickers behind the ball, defenders on their try line.
+static func _kick_spots(sim: MatchSim, kickers: Array) -> Dictionary[int, Vector2]:
+	var stop := sim.state.stoppage
+	var play := sim.config.play
+	var attack := MatchSim.attack_dir(stop.team)
+	var kickoff := stop.next == Stoppage.Next.KICKOFF
+	var out: Dictionary[int, Vector2] = {stop.restart_player: stop.mark}
+	var others := sim.state.members(1 - stop.team)
+	_spread(sim, kickers, stop.mark.y - attack.y * (1.5 if kickoff else 8.0), 0.0, out)
+	if kickoff:
+		_spread(sim, others, stop.mark.y + attack.y * play.kickoff_front, attack.y * (play.kickoff_deep - play.kickoff_front), out)
+	else:
+		_spread(sim, others, attack.y * (sim.config.pitch.length * 0.5 + 1.0), 0.0, out)
+	return out
+
+
+## Evenly across the pitch in their current left to right order. Every other player stands deep.
+static func _spread(sim: MatchSim, indices: Array, y: float, deep: float, out: Dictionary[int, Vector2]) -> void:
+	var s := sim.state
+	indices.sort_custom(func(a: int, b: int) -> bool:
+		var xa := s.players[a].pos.x
+		var xb := s.players[b].pos.x
+		return a < b if is_equal_approx(xa, xb) else xa < xb)
+	var gap := sim.config.pitch.width / indices.size()
+	for n in indices.size():
+		out[indices[n]] = Vector2(-sim.config.pitch.width * 0.5 + gap * (n + 0.5), y + (deep if n % 2 == 1 else 0.0))

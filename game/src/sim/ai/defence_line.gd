@@ -24,14 +24,15 @@ static func spots(sim: MatchSim, team: int, ball_pos: Vector2, ball_vel: Vector2
 		return out
 
 	# Whoever is closest to the cover spot is the cover. Standing there keeps them in the role.
-	var cover_spot := ball_pos + ball_vel * 0.4 + attack * cfg.cover_depth
+	var depth := cfg.kick_cover_depth if s.kick_kind[1 - team] != 0 else cfg.cover_depth
+	var cover_spot := ball_pos + ball_vel * 0.4 + attack * depth
 	cover_spot.x = clampf(cover_spot.x * 0.85, -pitch.width * 0.5, pitch.width * 0.5)
 	var cover := line[0]
 	for i in line:
 		if s.players[i].pos.distance_squared_to(cover_spot) < s.players[cover].pos.distance_squared_to(cover_spot):
 			cover = i
 	line.erase(cover)
-	out[cover] = _hold(s.players[cover].pos, cover_spot, ball_pos, attack, 0.0 if at_ruck else cfg.cover_depth, pitch)
+	out[cover] = _hold(s.players[cover].pos, cover_spot, ball_pos, attack, 0.0 if at_ruck else depth, pitch)
 
 	line.sort_custom(func(a: int, b: int) -> bool:
 		var xa := s.players[a].pos.x

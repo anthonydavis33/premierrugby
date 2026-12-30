@@ -36,6 +36,8 @@ extends Resource
 @export var try_points: int = 5
 @export var dive_ticks: int = 10
 @export var dive_speed: float = 4.0
+## A loose ball in goal this close can be grounded.
+@export var ground_reach: float = 1.8
 
 @export_group("Attacking line")
 @export var line_spacing: float = 7.0
@@ -49,5 +51,8 @@ extends Resource
 ## How long everyone waits before walking to the restart, so the call can be read.
 @export var whistle_hold_ticks: int = 40
 @export var defence_distance: float = 9.0
+## Rows of players waiting for a kickoff, from halfway.
+@export var kickoff_front: float = 13.0
+@export var kickoff_deep: float = 25.0
 ## Restarts are never closer than this to a line.
 @export var mark_margin: float = 5.0

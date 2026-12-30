@@ -36,4 +36,10 @@ func sample() -> InputFrame:
 		held |= InputFrame.RIGHT
 	if Input.is_action_pressed(&"action"):
 		held |= InputFrame.ACTION
+	if Input.is_action_pressed(&"punt"):
+		held |= InputFrame.PUNT
+	if Input.is_action_pressed(&"grubber"):
+		held |= InputFrame.GRUBBER
+	if Input.is_action_pressed(&"drop_goal"):
+		held |= InputFrame.DROP
 	return InputFrame.create(Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down"), held)

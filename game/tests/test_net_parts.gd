@@ -54,6 +54,23 @@ func test_snapshot_round_trip() -> void:
 	ruck.alone = 7
 	ruck.last_press = [98, 126]
 	ruck.last_good = [0, 1]
+	sim.state.kick_kind = [2, 0]
+	sim.state.kick_ticks = [31, 0]
+	var kicked := sim.state.ball
+	kicked.kind = BallState.Kick.DROP
+	kicked.z = 7.25
+	kicked.up = -11.5
+	kicked.bounces = 2
+	kicked.kicker = 8
+	kicked.kicked_from = Vector2(3, 4.5)
+	kicked.kick_seed = 60000
+	kicked.in_goal_by = 1
+	sim.state.stoppage.next = Stoppage.Next.CONVERSION
+	var kick := sim.state.set_kick
+	kick.begin(1, 9, Vector2(8, 20))
+	kick.ticks = 412
+	kick.next_stage(SetKick.Stage.POWER)
+	kick.aim = -0.125
 	var data := SnapshotCodec.encode(sim.state, 77)
 	check(data.size() < 300, "snapshot is %d bytes" % data.size())
 	var snap := SnapshotCodec.decode(data, 7)
@@ -74,6 +91,13 @@ func test_snapshot_round_trip() -> void:
 	check(b.vel.distance_to(Vector2(20.5, -3)) < 0.01, "ball velocity")
 	var stop := snap.state.stoppage
 	check_eq([stop.call_id, stop.team, stop.ticks_left, stop.mark], [Stoppage.Call.KNOCK_ON, 1, 150, Vector2(4, -20)], "stoppage")
+	check_eq([b.kind, b.z, b.up, b.bounces, b.kicker, b.kicked_from, b.kick_seed, b.in_goal_by],
+			[BallState.Kick.DROP, 7.25, -11.5, 2, 8, Vector2(3, 4.5), 60000, 1], "kicked ball")
+	check_eq([snap.state.kick_kind, snap.state.kick_ticks], [sim.state.kick_kind, sim.state.kick_ticks], "kick being held")
+	var k := snap.state.set_kick
+	check_eq([stop.next, k.team, k.kicker, k.spot, k.ticks, k.stage, k.stage_at],
+			[Stoppage.Next.CONVERSION, 1, 9, Vector2(8, 20), 412, SetKick.Stage.POWER, 412], "set kick")
+	check_near(k.aim, -0.125, 0.0001, "aim")
 	var r := snap.state.ruck
 	check_eq([snap.state.phase, r.team, r.mark, r.ticks, r.winner, r.won_at, r.alone, r.last_press, r.last_good],
 			[MatchPhase.Id.RUCK, 1, ruck.mark, 300, 0, 130, 7, ruck.last_press, ruck.last_good], "ruck")

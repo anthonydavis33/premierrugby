@@ -11,7 +11,11 @@ static func move(sim: MatchSim, team: int) -> void:
 	var spots: Dictionary[int, Vector2] = {}
 	var spot_vel := Vector2.ZERO
 	var anchor := ball.target if ball.mode == BallState.Mode.PASS else ball.pos
-	var attacking := ball.last_team == team
+	# Once it is kicked, the kickers chase as a defensive line and the other team gets ready to run it back.
+	var kicked := ball.kind != BallState.Kick.NONE
+	var attacking := (ball.last_team == team) != kicked
+	if kicked:
+		anchor = KickRules.landing(ball, sim.config.kick)
 	if attacking:
 		if ball.mode == BallState.Mode.CARRIED:
 			spot_vel = s.players[ball.holder].vel
@@ -20,10 +24,11 @@ static func move(sim: MatchSim, team: int) -> void:
 		spots = DefenceLine.spots(sim, team, anchor, ball.vel if ball.mode == BallState.Mode.CARRIED else Vector2.ZERO,
 				MatchSim.attack_dir(1 - team))
 
-	# One player each goes for a loose ball. If that is the controlled player, it is up to them.
+	# One player each goes for a loose ball or gets under a kick. If that is the controlled player, it is up to them.
 	var chaser := -1
-	if s.phase == MatchPhase.Id.OPEN_PLAY and ball.mode == BallState.Mode.LOOSE and ball.last_team != BallState.NOBODY:
-		chaser = s.nearest(team, ball.pos)
+	if s.phase == MatchPhase.Id.OPEN_PLAY and (ball.mode == BallState.Mode.LOOSE \
+			or ball.mode == BallState.Mode.KICK) and ball.last_team != BallState.NOBODY:
+		chaser = s.nearest(team, anchor)
 
 	for i: int in s.members(team):
 		var p := s.players[i]
@@ -37,6 +42,8 @@ static func move(sim: MatchSim, team: int) -> void:
 			PlayerMotor.step_action(p, cfg, sim.config.play, MatchSim.DT)
 		elif i == ball.receiver and attacking:
 			AttackLine.meet_pass(p, ball, cfg)
+		elif i == chaser and ball.mode == BallState.Mode.KICK:
+			AttackLine.arrive(p, anchor, cfg)
 		elif i == chaser:
 			AttackLine.chase(p, ball.pos + ball.vel * 0.2, cfg)
 		elif spots.has(i):

@@ -22,6 +22,8 @@ func _init(match_config: MatchConfig) -> void:
 	state = MatchState.new(config.team_size)
 	_rules[MatchPhase.Id.OPEN_PLAY] = OpenPlayRules.new()
 	_rules[MatchPhase.Id.RUCK] = RuckRules.new()
+	_rules[MatchPhase.Id.KICKOFF] = KickoffRules.new()
+	_rules[MatchPhase.Id.CONVERSION] = ConversionRules.new()
 	place_formation()
 	enter_phase(MatchPhase.Id.OPEN_PLAY)
 
@@ -39,9 +41,9 @@ func has_phase(phase: MatchPhase.Id) -> bool:
 	return _rules.has(phase)
 
 
-## Until kickoffs exist, team 0 starts with the ball at halfway.
+## Team 0 kicks off.
 func begin_match() -> void:
-	RefereeRules.blow(self, Stoppage.Call.START, 0, Vector2.ZERO)
+	RefereeRules.blow(self, Stoppage.Call.START, 0, Vector2.ZERO, Stoppage.Next.KICKOFF)
 
 
 ## Team 0 attacks up the screen, team 1 attacks down.

@@ -7,6 +7,7 @@
 [ext_resource type="Resource" path="res://config/play.tres" id="5"]
 [ext_resource type="Resource" path="res://config/ai.tres" id="6"]
 [ext_resource type="Resource" path="res://config/ruck.tres" id="7"]
+[ext_resource type="Resource" path="res://config/kick.tres" id="8"]
 
 [resource]
 script = ExtResource("1")
@@ -19,3 +20,4 @@ formation = ExtResource("4")
 play = ExtResource("5")
 ai = ExtResource("6")
 ruck = ExtResource("7")
+kick = ExtResource("8")

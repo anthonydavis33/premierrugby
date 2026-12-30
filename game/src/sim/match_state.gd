@@ -13,6 +13,7 @@ var ball := BallState.new()
 var stoppage := Stoppage.new()
 ## Only meaningful in the RUCK phase.
 var ruck := RuckState.new()
+var set_kick := SetKick.new()
 var scores: PackedInt32Array = [0, 0]
 ## Index into players of the player each person is running.
 var controlled: PackedInt32Array = [0, 0]
@@ -22,6 +23,9 @@ var prev_buttons: PackedInt32Array = [0, 0]
 var pass_side: PackedInt32Array = [0, 0]
 var pass_ticks: PackedInt32Array = [0, 0]
 var pass_released: PackedInt32Array = [0, 0]
+## A kick being held, per team: BallState.Kick and how long for.
+var kick_kind: PackedInt32Array = [0, 0]
+var kick_ticks: PackedInt32Array = [0, 0]
 
 
 func _init(size: int) -> void:
@@ -62,6 +66,9 @@ func copy_from(o: MatchState) -> void:
 	ball.copy_from(o.ball)
 	stoppage.copy_from(o.stoppage)
 	ruck.copy_from(o.ruck)
+	set_kick.copy_from(o.set_kick)
+	kick_kind = o.kick_kind.duplicate()
+	kick_ticks = o.kick_ticks.duplicate()
 	scores = o.scores.duplicate()
 	controlled = o.controlled.duplicate()
 	prev_buttons = o.prev_buttons.duplicate()

@@ -49,7 +49,7 @@ func test_stops_a_straight_runner() -> void:
 	var stopped := 0
 	for n in 20:
 		sim = MatchSim.new(sevens())
-		sim.begin_match()
+		RefereeRules.blow(sim, Stoppage.Call.START, 0, Vector2.ZERO)
 		var before := tackles
 		var run := func() -> InputFrame: return InputFrame.create(Vector2.UP, InputFrame.SPRINT)
 		_play(run, _bot(1, n + 1), 9.0, func() -> bool: return tackles > before)
@@ -84,8 +84,10 @@ func test_offline_match_needs_no_connection() -> void:
 	session.start_offline()
 	check_eq(teams, [0] as Array[int], "starts at once as Red")
 	var host := HostDriver.new()
+	host.auto_start = false
 	host.setup(sevens(), load("res://config/net.tres"), session, 0, InputSource.new())
 	host.bots[1] = _bot(1, 3)
+	RefereeRules.blow(host.sim, Stoppage.Call.START, 1, Vector2.ZERO)
 	add_node(host)
 	var pressed := false
 	for i in 150:

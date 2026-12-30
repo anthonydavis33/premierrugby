@@ -202,9 +202,8 @@ func test_try_needs_the_button_and_scores_five() -> void:
 	_step(input(NONE, InputFrame.ACTION), input(NONE), 12)
 	check_eq(_call(), Stoppage.Call.TRY, "try")
 	check_eq(sim.state.scores, PackedInt32Array([5, 0]), "score")
-	check(_run_until(func() -> bool: return _call() == Stoppage.Call.NONE, input(NONE)), "restarts")
-	check_eq(sim.state.team_of(_ball().holder), 1, "the team that conceded has the ball")
-	check(_ball().pos.length() < 0.5, "at halfway")
+	check(_run_until(func() -> bool: return sim.state.phase == MatchPhase.Id.CONVERSION, input(NONE)), "conversion next")
+	check_eq(_ball().holder, 0, "whoever scored takes it")
 	check_eq(sim.state.scores, PackedInt32Array([5, 0]), "scored once")
 
 

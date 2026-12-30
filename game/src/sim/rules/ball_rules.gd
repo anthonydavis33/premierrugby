@@ -37,6 +37,7 @@ static func throw_pass(sim: MatchSim, side: int, is_long: bool) -> bool:
 		target.x = clampf(target.x, -edge, edge)
 		time = maxf(0.05, p.pos.distance_to(target) / speed)
 
+	drop(sim, p.pos, Vector2.ZERO)
 	ball.mode = BallState.Mode.PASS
 	ball.pos = p.pos
 	ball.vel = (target - p.pos) / time
@@ -66,6 +67,8 @@ static func give(sim: MatchSim, index: int, from_pass: bool) -> void:
 	ball.carried_ticks = 0 if from_pass else BallState.SECURE
 	ball.pos = sim.state.players[index].pos
 	ball.vel = Vector2.ZERO
+	ball.kind = BallState.Kick.NONE
+	ball.z = 0.0
 	sim.state.controlled[team] = index
 
 
@@ -76,6 +79,9 @@ static func drop(sim: MatchSim, pos: Vector2, vel: Vector2) -> void:
 	ball.receiver = BallState.NOBODY
 	ball.pos = pos
 	ball.vel = vel
+	ball.kind = BallState.Kick.NONE
+	ball.z = 0.0
+	ball.up = 0.0
 
 
 ## Movement only: no catching.
@@ -94,6 +100,12 @@ static func move(sim: MatchSim) -> void:
 		BallState.Mode.LOOSE:
 			ball.vel = ball.vel.move_toward(Vector2.ZERO, sim.config.play.ball_friction * MatchSim.DT)
 			ball.pos += ball.vel * MatchSim.DT
+		BallState.Mode.KICK:
+			KickRules.fly(ball, sim.config.kick)
+	if absf(ball.pos.y) < sim.config.pitch.length * 0.5:
+		ball.in_goal_by = BallState.NOBODY
+	elif ball.in_goal_by == BallState.NOBODY:
+		ball.in_goal_by = ball.last_team
 
 
 ## only_team: a predicting client only predicts its own hands.
@@ -104,13 +116,22 @@ static func catch_or_pick_up(sim: MatchSim, only_team: int) -> void:
 	if ball.mode == BallState.Mode.CARRIED:
 		return
 	var in_flight := ball.mode == BallState.Mode.PASS
+	var kicked := ball.mode == BallState.Mode.KICK
+	if kicked and ball.z > sim.config.kick.reach_height:
+		return
+	# Under a falling kick, the right place to stand is where it will land.
+	var at := ball.pos if not kicked or ball.up > 0.0 else KickRules.landing(ball, sim.config.kick)
 	var best := -1
 	var best_dist := INF
 	for i in s.players.size():
 		var team := s.team_of(i)
 		if (only_team != -1 and team != only_team) or not s.players[i].can_handle():
 			continue
-		var reach := play.pickup_radius
+		if kicked and i == ball.kicker and ball.flight_ticks < sim.config.kick.kicker_lock_ticks:
+			continue
+		var reach := play.catch_radius if kicked else play.pickup_radius
+		if ball.bounces > 0 and ball.kind != BallState.Kick.NONE and ball.vel.length() > sim.config.kick.skid_speed:
+			reach = sim.config.kick.skid_reach
 		if in_flight:
 			if team != ball.last_team:
 				reach = play.intercept_radius
@@ -118,9 +139,18 @@ static func catch_or_pick_up(sim: MatchSim, only_team: int) -> void:
 				reach = play.catch_radius
 			else:
 				continue  # Teammates let a pass meant for someone else go by.
-		var dist := s.players[i].pos.distance_to(ball.pos)
+		var dist := s.players[i].pos.distance_to(at)
 		if dist <= reach and dist < best_dist:
 			best = i
 			best_dist = dist
-	if best != -1:
-		give(sim, best, in_flight)
+	if best == -1:
+		return
+	if ball.kind == BallState.Kick.KICKOFF and sim.authority and s.team_of(best) == ball.last_team \
+			and (ball.pos - ball.kicked_from).dot(MatchSim.attack_dir(ball.last_team)) < sim.config.kick.kickoff_must_travel:
+		KickRules.bad_kickoff(sim)
+		return
+	give(sim, best, in_flight)
+	var p := s.players[best]
+	if p.action == PlayerState.Action.LUNGE and sim.config.pitch.in_goal_for(p.pos, MatchSim.attack_dir(s.team_of(best))):
+		# Diving on a loose ball over the line is a try in one movement.
+		p.start_action(PlayerState.Action.GROUNDING, play.dive_ticks)

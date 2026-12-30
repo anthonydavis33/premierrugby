@@ -15,6 +15,7 @@ var _config: MatchConfig
 @onready var _ball: BallView = $BallView
 @onready var _hud: MatchHud = $HUD
 @onready var _ruck: RuckView = $RuckView
+@onready var _kick: KickView = $KickView
 
 
 ## Call after adding to the tree.
@@ -26,6 +27,7 @@ func setup(config: MatchConfig, net: NetConfig, session: NetSession, team: int, 
 	add_child(driver)
 	_pitch.setup(config.pitch)
 	_ruck.setup(config.ruck)
+	_kick.setup(config)
 	for i in config.team_size * MatchState.TEAMS:
 		@warning_ignore("integer_division")
 		var owner_team := i / config.team_size
@@ -48,6 +50,16 @@ func _process(delta: float) -> void:
 				i == f.controlled, f.actions[i] as PlayerState.Action)
 	_ball.show_state(f.ball_pos, f.ball_height, f.ball_holder != BallState.NOBODY, delta)
 	_ruck.show_state(f, delta)
+	_kick.show_state(f)
 	_hud.show_state(f, _config.pitch)
 	# Mostly the ball, leaning towards the player you run.
-	_camera.follow(f.ball_pos.lerp(f.positions[f.controlled], CAMERA_PLAYER_WEIGHT), delta)
+	var focus := f.ball_pos.lerp(f.positions[f.controlled], CAMERA_PLAYER_WEIGHT)
+	if f.set_kick != null or (f.call_id != Stoppage.Call.NONE and f.call_next == Stoppage.Next.CONVERSION):
+		# Keep both the ball and the posts in view, and be there before the kick can start.
+		var spot := f.set_kick.spot if f.set_kick != null else f.call_mark
+		focus = (spot + Vector2(0, signf(spot.y) * _config.pitch.length * 0.5)) * 0.5
+	elif f.kick_marker.is_finite():
+		focus = (f.ball_pos + f.kick_marker) * 0.5
+	elif f.landing.is_finite():
+		focus = f.ball_pos.lerp(f.landing, 0.5)
+	_camera.follow(focus, delta)

@@ -24,6 +24,7 @@ var _clock_offset: float = 0.0
 var _offsets: PackedVector2Array
 var _was_predicted: PackedByteArray
 var _ball_offset: Vector2
+var _height_offset: float
 var _ball_key: String = ""
 
 
@@ -116,6 +117,7 @@ func update_frame(delta: float, fraction: float) -> void:
 			else latest.controlled[local_team]
 	# Beats are shown in our own time, which is the time our presses are judged in.
 	frame.copy_ruck(predicted.state if prediction_on else latest, fraction)
+	frame.copy_kicks(predicted, _recent[-1] if not _recent.is_empty() else null, fraction)
 	var decay := exp(-net.smoothing_rate * delta)
 	for i in latest.players.size():
 		var use_prediction := prediction_on and latest.team_of(i) == local_team
@@ -140,10 +142,12 @@ func update_frame(delta: float, fraction: float) -> void:
 
 
 ## The ball is drawn in the same time as whoever has it: ours in the present, theirs in the past.
+## A kicked ball is always in the present, or you would miss catches you were standing under.
 func _update_ball(past: float, fraction: float, decay: float) -> void:
 	var ball := predicted.state.ball
 	var loose_pos := _previous_ball.lerp(ball.pos, fraction)
-	var ours := prediction_on and (ball.last_team == local_team or ball.mode == BallState.Mode.LOOSE)
+	var ours := prediction_on and (ball.last_team == local_team or ball.mode == BallState.Mode.LOOSE \
+			or ball.mode == BallState.Mode.KICK)
 	if not ours:
 		var a := _snaps[0]
 		ball = a.ball
@@ -151,15 +155,18 @@ func _update_ball(past: float, fraction: float, decay: float) -> void:
 		if _snaps.size() > 1 and _snaps[1].ball.mode == ball.mode:
 			loose_pos = ball.pos.lerp(_snaps[1].ball.pos, clampf((past - a.tick) / (_snaps[1].tick - a.tick), 0.0, 1.0))
 	frame.ball_holder = ball.holder
-	frame.ball_height = ball.height()
+	var height := ball.height()
 	var spot := frame.ball_spot(ball, loose_pos)
 	var key := "%s %d %d" % [ours, ball.mode, ball.holder]
 	if key != _ball_key:
 		_ball_key = key
 		_ball_offset = frame.ball_pos - spot
+		_height_offset = frame.ball_height - height
 		if _ball_offset.length() > net.snap_distance:
 			_ball_offset = Vector2.ZERO
 	_ball_offset *= decay
+	_height_offset *= decay
+	frame.ball_height = maxf(0.0, height + _height_offset)
 	frame.ball_pos = spot + _ball_offset
 
 

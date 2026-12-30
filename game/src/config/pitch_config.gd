@@ -4,6 +4,8 @@ extends Resource
 
 @export var length: float = 100.0
 @export var width: float = 50.0
+## The 22, measured from the try line.
+@export var kick_line: float = 22.0
 @export var in_goal_depth: float = 10.0
 ## Grass outside the lines that players can still run on.
 @export var runoff: float = 3.0

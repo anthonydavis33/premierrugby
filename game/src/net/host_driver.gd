@@ -14,6 +14,7 @@ var _seq: int = 0
 var _previous: PackedVector2Array
 var _previous_ball: Vector2
 var _client_lag: int = 0
+var _last_input: InputFrame
 
 
 func _start() -> void:
@@ -39,6 +40,7 @@ func _physics_process(_delta: float) -> void:
 	_seq += 1
 	var mine := bots[local_team].think(sim) if bots.has(local_team) else input_source.sample()
 	mine.seq = _seq
+	_last_input = mine
 	var theirs: InputFrame
 	if bots.has(1 - local_team):
 		theirs = bots[1 - local_team].think(sim)
@@ -64,6 +66,7 @@ func update_frame(_delta: float, fraction: float) -> void:
 	frame.copy_official(sim.state)
 	frame.controlled = sim.state.controlled[local_team]
 	frame.copy_ruck(sim.state, fraction)
+	frame.copy_kicks(sim, _last_input, fraction)
 	for i in sim.state.players.size():
 		var p := sim.state.players[i]
 		frame.positions[i] = _previous[i].lerp(p.pos, fraction)

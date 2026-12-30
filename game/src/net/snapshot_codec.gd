@@ -3,7 +3,7 @@ extends RefCounted
 ## Packs a whole MatchState into one small packet. Positions are centimetres.
 ## The writer and reader must list the same fields in the same order.
 
-const HEADER: int = 68
+const HEADER: int = 100
 const PLAYER: int = 13
 
 
@@ -28,6 +28,8 @@ static func encode(state: MatchState, acked_seq: int) -> PackedByteArray:
 		w.put_8(state.pass_side[team])
 		w.put_u8(state.pass_ticks[team])
 		w.put_u8(state.pass_released[team])
+		w.put_u8(state.kick_kind[team])
+		w.put_u8(state.kick_ticks[team])
 	var ball := state.ball
 	w.put_u8(ball.mode)
 	_put_vec(w, ball.pos)
@@ -39,8 +41,17 @@ static func encode(state: MatchState, acked_seq: int) -> PackedByteArray:
 	w.put_u8(ball.carried_ticks)
 	w.put_u8(ball.flight_ticks)
 	w.put_u8(ball.flight_total)
+	w.put_u8(ball.kind)
+	w.put_16(roundi(ball.z * 100.0))
+	w.put_16(roundi(ball.up * 100.0))
+	w.put_u8(ball.bounces)
+	w.put_8(ball.kicker)
+	_put_vec(w, ball.kicked_from)
+	w.put_u16(ball.kick_seed)
+	w.put_8(ball.in_goal_by)
 	var stop := state.stoppage
 	w.put_u8(stop.call_id)
+	w.put_u8(stop.next)
 	w.put_u8(stop.ticks_left)
 	w.put_u8(stop.ticks_total)
 	w.put_u8(stop.team)
@@ -57,6 +68,14 @@ static func encode(state: MatchState, acked_seq: int) -> PackedByteArray:
 	for team in MatchState.TEAMS:
 		w.put_u16(mini(ruck.last_press[team], 65535))
 		w.put_u8(ruck.last_good[team])
+	var kick := state.set_kick
+	w.put_u8(kick.team)
+	w.put_u8(kick.kicker)
+	_put_vec(w, kick.spot)
+	w.put_u16(mini(kick.ticks, 65535))
+	w.put_u8(kick.stage)
+	w.put_u16(mini(kick.stage_at, 65535))
+	w.put_16(roundi(kick.aim * 10000.0))
 	for p in state.players:
 		_put_vec(w, p.pos)
 		_put_vec(w, p.vel)
@@ -94,6 +113,10 @@ static func decode(data: PackedByteArray, team_size: int) -> Snapshot:
 		state.pass_side[team] = r.get_8()
 		state.pass_ticks[team] = r.get_u8()
 		state.pass_released[team] = r.get_u8()
+		state.kick_kind[team] = r.get_u8()
+		state.kick_ticks[team] = r.get_u8()
+		if state.kick_kind[team] >= BallState.Kick.size():
+			return null
 	var ball := state.ball
 	var mode := r.get_u8()
 	ball.pos = _get_vec(r)
@@ -105,20 +128,31 @@ static func decode(data: PackedByteArray, team_size: int) -> Snapshot:
 	ball.carried_ticks = r.get_u8()
 	ball.flight_ticks = r.get_u8()
 	ball.flight_total = maxi(1, r.get_u8())
-	if mode >= BallState.Mode.size() or ball.holder >= count or ball.receiver >= count \
+	var kind := r.get_u8()
+	ball.z = r.get_16() / 100.0
+	ball.up = r.get_16() / 100.0
+	ball.bounces = r.get_u8()
+	ball.kicker = r.get_8()
+	ball.kicked_from = _get_vec(r)
+	ball.kick_seed = r.get_u16()
+	ball.in_goal_by = r.get_8()
+	if mode >= BallState.Mode.size() or kind >= BallState.Kick.size() or ball.kicker >= count or ball.holder >= count or ball.receiver >= count \
 			or ball.last_team >= MatchState.TEAMS or (mode == BallState.Mode.CARRIED and ball.holder < 0):
 		return null
 	ball.mode = mode as BallState.Mode
+	ball.kind = kind as BallState.Kick
 	var stop := state.stoppage
 	var call_id := r.get_u8()
+	var next := r.get_u8()
 	stop.ticks_left = r.get_u8()
 	stop.ticks_total = maxi(1, r.get_u8())
 	stop.team = r.get_u8()
 	stop.restart_player = r.get_u8()
 	stop.mark = _get_vec(r)
-	if call_id >= Stoppage.Call.size() or stop.team >= MatchState.TEAMS or stop.restart_player >= count:
+	if call_id >= Stoppage.Call.size() or next >= Stoppage.Next.size() or stop.team >= MatchState.TEAMS or stop.restart_player >= count:
 		return null
 	stop.call_id = call_id as Stoppage.Call
+	stop.next = next as Stoppage.Next
 	var ruck := state.ruck
 	ruck.team = r.get_u8()
 	ruck.mark = _get_vec(r)
@@ -132,6 +166,17 @@ static func decode(data: PackedByteArray, team_size: int) -> Snapshot:
 		ruck.last_good[team] = r.get_u8()
 	if ruck.team >= MatchState.TEAMS or ruck.winner < RuckState.NOBODY or ruck.winner >= MatchState.TEAMS:
 		return null
+	var kick := state.set_kick
+	kick.team = r.get_u8()
+	kick.kicker = r.get_u8()
+	kick.spot = _get_vec(r)
+	kick.ticks = r.get_u16()
+	var stage := r.get_u8()
+	kick.stage_at = r.get_u16()
+	kick.aim = r.get_16() / 10000.0
+	if kick.team >= MatchState.TEAMS or kick.kicker >= count or stage >= SetKick.Stage.size():
+		return null
+	kick.stage = stage as SetKick.Stage
 	for p in state.players:
 		p.pos = _get_vec(r)
 		p.vel = _get_vec(r)

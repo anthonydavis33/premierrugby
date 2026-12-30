@@ -24,6 +24,8 @@ var _next_beat: int = 0
 var _commit_at: int = 0
 var _wants_extra: bool = false
 var _base_wait: int = 0
+var _kick_at: int = -1
+var _kick_stage: int = -1
 
 
 func _init(team: int, config: BotConfig, random_seed: int = 0) -> void:
@@ -42,6 +44,9 @@ func think(sim: MatchSim) -> InputFrame:
 	_pass_wait = maxi(0, _pass_wait - 1)
 	_switch_wait = maxi(0, _switch_wait - 1)
 
+	if s.phase == MatchPhase.Id.KICKOFF or s.phase == MatchPhase.Id.CONVERSION:
+		return _set_kick(sim)
+	_kick_stage = -1
 	if s.phase == MatchPhase.Id.RUCK:
 		return _ruck(sim)
 	var stick: Vector2
@@ -60,10 +65,54 @@ func think(sim: MatchSim) -> InputFrame:
 	return InputFrame.create(stick, buttons)
 
 
-func _tap(button: int, stick: Vector2) -> void:
+func _tap(button: int, stick: Vector2, ticks: int = TAP_TICKS) -> void:
 	_held_button = button
-	_held_ticks = TAP_TICKS
+	_held_ticks = ticks
 	_held_stick = stick
+
+
+func _set_kick(sim: MatchSim) -> InputFrame:
+	var kick := sim.state.set_kick
+	var cfg := sim.config.kick
+	if kick.team != _team:
+		return InputFrame.new()
+	if _kick_stage != kick.stage:
+		_kick_stage = kick.stage
+		_held_ticks = 0
+		var error := _rng.randi_range(-_cfg.conversion_error_ticks, _cfg.conversion_error_ticks)
+		if sim.state.phase == MatchPhase.Id.KICKOFF:
+			_kick_at = _rng.randi_range(40, 80)
+		elif kick.stage == SetKick.Stage.AIM:
+			# The line crosses the middle a quarter of the way through each sweep.
+			@warning_ignore("integer_division")
+			_kick_at = cfg.aim_sweep_ticks * 5 / 4 + error
+		else:
+			_kick_at = kick.stage_at + roundi((cfg.power_low + cfg.power_high) * 0.25 * cfg.power_sweep_ticks + error)
+	if kick.ticks == _kick_at:
+		if sim.state.phase == MatchPhase.Id.KICKOFF:
+			_tap(InputFrame.PUNT, MatchSim.attack_dir(_team).rotated(_rng.randf_range(-0.6, 0.6)), _rng.randi_range(10, 34))
+		else:
+			_tap(InputFrame.ACTION, Vector2.ZERO)
+	if _held_ticks <= 0:
+		return InputFrame.new()
+	_held_ticks -= 1
+	return InputFrame.create(_held_stick, _held_button)
+
+
+## Starts a kick if it has room and feels like it.
+func _maybe_kick(sim: MatchSim, me: PlayerState, dir: Vector2, threat: float) -> void:
+	if _held_ticks > 0 or threat < _cfg.kick_space or not me.is_free():
+		return
+	var up_field := me.pos.dot(dir)
+	var to_line := sim.config.pitch.length * 0.5 - up_field
+	var roll := _rng.randf() * MatchSim.TICK_RATE
+	if up_field < -5.0 and roll < _cfg.punt_chance:
+		_tap(InputFrame.PUNT, dir.rotated(_rng.randf_range(-0.5, 0.5)), _rng.randi_range(18, 40))
+	elif to_line > 12.0 and up_field > -20.0 and roll < _cfg.grubber_chance:
+		_tap(InputFrame.GRUBBER, dir.rotated(_rng.randf_range(-0.3, 0.3)), _rng.randi_range(5, 25))
+	elif to_line > 12.0 and to_line < 28.0 and absf(me.pos.x) < 12.0 and roll < _cfg.drop_goal_chance:
+		# Lets go as the sway comes back through the middle.
+		_tap(InputFrame.DROP, dir, sim.config.kick.drop_sway_ticks / 2 + _rng.randi_range(-7, 7))
 
 
 func _ruck(sim: MatchSim) -> InputFrame:
@@ -136,6 +185,8 @@ func _attack(sim: MatchSim) -> Vector2:
 	var pitch := sim.config.pitch
 	var dir := MatchSim.attack_dir(_team)
 	var me := s.players[s.controlled[_team]]
+	if s.ball.in_goal_by == 1 - _team and _held_ticks == 0:
+		_tap(InputFrame.ACTION, Vector2.ZERO)
 	if pitch.in_goal_for(me.pos + me.vel * MatchSim.DT, dir):
 		if _held_ticks == 0 and pitch.in_goal_for(me.pos, dir):
 			_tap(InputFrame.ACTION, dir)
@@ -153,6 +204,7 @@ func _attack(sim: MatchSim) -> Vector2:
 			continue
 		threat = minf(threat, to.length())
 		steer += (-1.0 if to.x >= 0.0 else 1.0) * (1.0 - absf(to.x) / 6.0) * (1.0 - maxf(ahead, 0.0) / 12.0)
+	_maybe_kick(sim, me, dir, threat)
 	# Do not run into touch.
 	var edge := pitch.width * 0.5
 	if absf(me.pos.x) > edge - 6.0:
@@ -195,13 +247,18 @@ func _defend(sim: MatchSim) -> Vector2:
 	var s := sim.state
 	var ball := s.ball
 	var carried := ball.mode == BallState.Mode.CARRIED
-	var ball_pos := _seen(sim, ball.holder) if carried else ball.pos
+	var ball_pos := _seen(sim, ball.holder) if carried else KickRules.landing(ball, sim.config.kick)
 	var mine := s.controlled[_team]
 	var me := s.players[mine]
 
+	# Make a kick into its own in-goal safe.
+	if ball.in_goal_by == 1 - _team and not carried and ball.z < 1.0 and _held_ticks == 0 \
+			and me.pos.distance_to(ball.pos) < sim.config.play.ground_reach:
+		_tap(InputFrame.ACTION, Vector2.ZERO)
+
 	# Switch to a better placed player: clearly closer, and not left behind by the carrier.
 	if _switch_wait == 0 and _held_ticks == 0:
-		var next := s.nearest(_team, ball.pos, mine)
+		var next := s.nearest(_team, ball_pos, mine)
 		if next != -1:
 			var chasing := (s.players[next].pos - ball_pos).dot(MatchSim.attack_dir(1 - _team)) < -1.0
 			var gain := me.pos.distance_to(ball_pos) - s.players[next].pos.distance_to(ball_pos)
@@ -217,7 +274,8 @@ func _defend(sim: MatchSim) -> Vector2:
 
 	# Run to where the ball is going, not where it is.
 	var time := clampf(me.pos.distance_to(ball_pos) / sim.config.movement.sprint_speed, 0.0, 1.2)
-	var to := ball_pos + ball.vel * time - me.pos
+	var moving := Vector2.ZERO if ball.mode == BallState.Mode.KICK else ball.vel
+	var to := ball_pos + moving * time - me.pos
 	if carried and ball.carried_ticks >= _notice_ticks and _tackle_wait == 0 and _held_ticks == 0 and me.is_free():
 		var reach := ball_pos + ball.vel * 0.15 - me.pos
 		if reach.length() < _cfg.tackle_range:

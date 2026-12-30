@@ -14,7 +14,7 @@ enum Status { IDLE, OPENING, WAITING, ACTIVE }
 enum Msg { HELLO, WELCOME, REFUSED, INPUT, SNAPSHOT, PING, PONG }
 
 ## Raise this whenever a message layout or the simulation changes.
-const PROTOCOL: int = 5
+const PROTOCOL: int = 6
 const HOST_TEAM: int = 0
 const CLIENT_TEAM: int = 1
 const PING_INTERVAL_MS: float = 500.0

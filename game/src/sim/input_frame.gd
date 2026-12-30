@@ -10,7 +10,11 @@ const LEFT: int = 2
 const RIGHT: int = 4
 ## Grounds the ball in goal, tackles without the ball.
 const ACTION: int = 8
-const ALL_BUTTONS: int = SPRINT | LEFT | RIGHT | ACTION
+## Hold to build distance, let go to kick.
+const PUNT: int = 16
+const GRUBBER: int = 32
+const DROP: int = 64
+const ALL_BUTTONS: int = SPRINT | LEFT | RIGHT | ACTION | PUNT | GRUBBER | DROP
 
 var seq: int = 0
 var stick_x: int = 0

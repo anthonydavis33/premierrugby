@@ -14,6 +14,14 @@ static func check(sim: MatchSim, team: int, just_caught: bool) -> void:
 	if me.action == PlayerState.Action.DOWN:
 		_switch(sim, team)
 		return
+	if ball.mode == BallState.Mode.KICK and ball.last_team != team and sim.switch_lock[team] == 0:
+		# Give them whoever is best placed to field the kick, early enough to do it.
+		var under := KickRules.landing(ball, sim.config.kick)
+		var fielder := s.nearest(team, under)
+		if fielder != -1 and s.players[fielder].pos.distance_to(under) + 3.0 < me.pos.distance_to(under):
+			s.controlled[team] = fielder
+			sim.switch_lock[team] = sim.config.ai.switch_lock_ticks
+		return
 	if ball.mode != BallState.Mode.CARRIED or ball.last_team == team or sim.switch_lock[team] > 0:
 		return
 	var cfg := sim.config.ai

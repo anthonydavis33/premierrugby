@@ -296,3 +296,77 @@ func test_ruck_timing_is_fair_with_lag() -> void:
 		client = null
 		host_input.buttons = 0
 		client_input.buttons = 0
+
+
+## A client's punt leaves at once, and lands and bounces where they saw it land and bounce.
+func test_kicks_agree_at_100_ms() -> void:
+	check(await _connect_pair(100.0, 0.02), "connects")
+	var s := host.sim.state
+	for i in 14:
+		s.players[i].pos = Vector2(-24 + (i % 7), 45 if i < 7 else -45)
+	s.players[9].pos = Vector2(5, -20)
+	BallRules.give(host.sim, 9, false)
+	await _wait(0.5)
+	client_input.buttons = InputFrame.PUNT
+	await _wait(0.4)
+	client.update_frame(1.0 / 60.0, 1.0)
+	var marker := client.frame.kick_marker
+	check(marker.is_finite(), "client sees the marker")
+	client_input.buttons = 0
+	var mine := client.predicted.state
+	for i in 3:
+		await tree.physics_frame
+	check_eq(mine.ball.mode, BallState.Mode.KICK, "leaves at once on the client")
+	check_eq(s.ball.mode, BallState.Mode.CARRIED, "before the host has heard")
+	# Compare where each machine has the ball at the same tick.
+	var seen: Dictionary[int, Vector2] = {}
+	var worst := 0.0
+	var landed := Vector2.INF
+	var compared := 0
+	for i in 170:
+		await tree.physics_frame
+		seen[mine.tick] = mine.ball.pos
+		if s.ball.mode == BallState.Mode.KICK and seen.has(s.tick):
+			worst = maxf(worst, seen[s.tick].distance_to(s.ball.pos))
+			compared += 1
+			if s.ball.bounces == 1 and not landed.is_finite():
+				landed = s.ball.pos
+	print("      kick compared for %d ticks, bounces included: worst difference %.2f m, landed %.2f m from the marker" % [
+		compared, worst, landed.distance_to(marker)])
+	check(compared > 60, "saw the flight")
+	check(worst < 0.5, "both machines see the same kick")
+	check(landed.distance_to(marker) < 1.5, "lands at the marker")
+
+
+func test_conversion_is_fair_with_lag() -> void:
+	for rtt: float in [100.0, 200.0]:
+		check(await _connect_pair(rtt, 0.02), "connects")
+		var kicker := 8
+		host.sim.state.players[kicker].pos = Vector2(0, 32)
+		await _wait(0.3)
+		ConversionRules.begin(host.sim, 1, kicker)
+		var mine := client.predicted.state
+		var kick := host.sim.state.set_kick
+		var wanted := [25, 33]
+		var stopped := -1.0
+		for i in 400:
+			var ours := mine.set_kick
+			var on := false
+			if mine.phase == MatchPhase.Id.CONVERSION and ours.stage == SetKick.Stage.AIM:
+				on = ours.ticks + 1 in range(wanted[0], wanted[0] + 3)
+			elif mine.phase == MatchPhase.Id.CONVERSION and ours.stage == SetKick.Stage.POWER:
+				on = ours.ticks + 1 - ours.stage_at in range(wanted[1], wanted[1] + 3)
+			client_input.buttons = InputFrame.ACTION if on else 0
+			await tree.physics_frame
+			if kick.stage == SetKick.Stage.POWER and stopped < 0.0:
+				stopped = kick.stage_at
+			if host.sim.state.stoppage.active():
+				break
+		print("      %d ms: aim pressed on tick %d, host used %d, call %s" % [
+			rtt, wanted[0], stopped, Stoppage.Call.find_key(host.sim.state.stoppage.call_id)])
+		check_eq(int(stopped), wanted[0], "aim judged when it was pressed")
+		check_eq(host.sim.state.stoppage.call_id, Stoppage.Call.CONVERTED, "goes over")
+		cleanup()
+		host = null
+		client = null
+		client_input.buttons = 0

@@ -22,11 +22,23 @@ var scores: PackedInt32Array = [0, 0]
 ## The referee's call, or NONE while play is on, and who gets the ball.
 var call_id: Stoppage.Call = Stoppage.Call.NONE
 var call_team: int = 0
+var call_next: Stoppage.Next
+var call_mark: Vector2
 
 ## The ruck, or null outside one. Read only.
 var ruck: RuckState
 ## ruck.ticks plus the part of a tick since, for drawing the beat smoothly.
 var ruck_time: float
+
+## The conversion being taken, or null. Read only.
+var set_kick: SetKick
+var set_kick_time: float
+## Who is about to kick off, or -1.
+var kickoff_team: int = -1
+## Where the kick you are holding would go, and where a kicked ball will come down. INF for none.
+var kick_marker: Vector2 = Vector2.INF
+var kick_kind: BallState.Kick
+var landing: Vector2 = Vector2.INF
 
 
 func _init(size: int, team: int) -> void:
@@ -53,6 +65,22 @@ func copy_official(state: MatchState) -> void:
 	scores = state.scores
 	call_id = state.stoppage.call_id if state.stoppage.active() else Stoppage.Call.NONE
 	call_team = state.stoppage.team
+	call_next = state.stoppage.next
+	call_mark = state.stoppage.mark
+
+
+## Reads the sim in the local person's own time. input is what they are holding now.
+func copy_kicks(sim: MatchSim, input: InputFrame, fraction: float) -> void:
+	var s := sim.state
+	var ball := s.ball
+	set_kick = s.set_kick if s.phase == MatchPhase.Id.CONVERSION else null
+	set_kick_time = s.set_kick.ticks - 1.0 + fraction
+	kickoff_team = s.set_kick.team if s.phase == MatchPhase.Id.KICKOFF else -1
+	landing = KickRules.landing(ball, sim.config.kick) if ball.mode == BallState.Mode.KICK else Vector2.INF
+	kick_marker = Vector2.INF
+	if s.kick_kind[local_team] != 0 and input != null and ball.holder == s.controlled[local_team]:
+		kick_marker = KickRules.preview(sim, local_team, input)
+		kick_kind = s.kick_kind[local_team] as BallState.Kick
 
 
 func copy_ruck(state: MatchState, fraction: float) -> void:

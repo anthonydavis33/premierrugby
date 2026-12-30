@@ -57,6 +57,23 @@
   tick it was made for, since a client's inputs arrive before the host simulates that tick. The first beat comes late
   enough for a laggy player to see the ruck form. Set pieces in M7 can work the same way.
 - **Defence at a ruck (M4):** the AI line drops back to 7 m to give the attack room.
+- **Kicking (M5):** one button per kick. Hold for distance, steer with the stick, let go to kick. Only the kicker sees the
+  marker. Holding slows the runner to about half speed, and a pass button cancels the kick.
+- **Drop goals from hand (M5):** they aim at the posts but sway 8 degrees either side, so letting go at the right moment
+  matters. 3 points.
+- **Catching a kick (M5):** judged by where the ball is coming down, so standing on the landing spot is right. Before this,
+  a kicker running onto their own chip always got there first. A short follow-through also slows the kicker. A ball
+  skidding fast along the ground can only be stopped by someone almost in its path.
+- **Bounces (M5):** up to 20 degrees either way and varied height. They look random but come from the tick of the kick, so
+  both machines work out the same bounce.
+- **Conversions (M5):** in line with the try, 18 m back in front of the posts and further out wide. Whoever scored kicks. One
+  press stops the aim line and one stops the power bar, judged on the tick they were pressed, like ruck beats.
+- **Kickoffs (M5):** start the match and follow every score, taken by the team that scored. Short of 10 m or straight out
+  gives the other team the ball at halfway.
+- **Touch and dead balls (M5):** a kick straight out from outside your own 22 goes back to where it was kicked. A ball made
+  dead in goal restarts 5 m out, with the defenders' ball if the other team put it there and the attackers' ball if not.
+- **Kick chase (M5):** the kicking team comes up as a line, one player goes for the ball, and the other team gives control to
+  whoever is best placed to field it. The cover defender drops back when someone shapes to kick.
 - **Passing (M2):** with the ball, LB passes left and RB right on screen. Tap for the nearest teammate, hold to skip one.
   A pass pressed while the ball is in the air is thrown on the catch. Control follows the ball.
 - **Forward passes (M2):** judged against the passer's own movement, as in the real law, and only if the ball also goes
@@ -66,8 +83,8 @@
 - **Knock-ons (M2):** being tackled within 0.4 seconds of a catch. No random drops.
 - **Tries (M2):** press action in goal to ground the ball.
 - **Placeholder restarts (M2):** after a forward pass, knock-on, ball into touch or over the dead ball line, the other team
-  gets the ball at that spot, at least 5 m in from the lines. After a try, the team that conceded gets it at halfway.
-  Kicks, scrums and lineouts replace these in M5 to M7.
+  gets the ball at that spot, at least 5 m in from the lines.
+  Kickoffs replaced some of these in M5. Scrums and lineouts replace the rest in M7.
 - **Lag and tackles (M2):** the host judges a laggy tackler by what they saw, up to 0.4 seconds back and 3 m extra.
 - **No Godot physics:** correcting a prediction means replaying several ticks in one frame, so movement is our own code.
 - **No MultiplayerSynchronizer:** prediction needs the tick, input acknowledgement and full state in one packet.

@@ -17,6 +17,8 @@ extends Resource
 @export var line_slide: float = 0.6
 ## The cover defender waits this far behind the ball.
 @export var cover_depth: float = 15.0
+## And drops back this far when someone shapes to kick.
+@export var kick_cover_depth: float = 27.0
 
 @export_group("Tackling")
 ## AI defenders only tackle a carrier this close who is running at them.
