@@ -9,6 +9,7 @@ static func blow(sim: MatchSim, call_id: Stoppage.Call, team: int, where: Vector
 	var play := sim.config.play
 	var pitch := sim.config.pitch
 	var stop := sim.state.stoppage
+	next = ClockRules.after_whistle(sim, call_id, next)
 	stop.call_id = call_id
 	stop.team = team
 	stop.next = next
@@ -95,7 +96,7 @@ static func check_try(sim: MatchSim) -> void:
 	if p.action != PlayerState.Action.GROUNDING or p.action_ticks > 1:
 		return
 	if sim.config.pitch.in_goal_for(p.pos, MatchSim.attack_dir(team)):
-		sim.state.scores[team] += sim.config.play.try_points
+		sim.state.add_score(team, MatchState.Stat.TRIES, sim.config.play.try_points)
 		blow(sim, Stoppage.Call.TRY, team, Vector2.ZERO, Stoppage.Next.CONVERSION)
 		sim.state.stoppage.mark = ConversionRules.spot_for(sim, team, p.pos)
 		# Whoever scored takes the kick.
@@ -111,15 +112,17 @@ static func step_stoppage(sim: MatchSim) -> void:
 	stop.ticks_left -= 1
 	var elapsed := stop.ticks_total - stop.ticks_left
 	@warning_ignore("integer_division")
-	if elapsed == stop.ticks_total / 2:
+	if elapsed == stop.ticks_total / 2 and not stop.is_last():
 		BallRules.give(sim, stop.restart_player, false)
 	BallRules.move(sim)
-	if elapsed <= mini(play.whistle_hold_ticks, stop.ticks_total / 3):
+	if stop.is_last() or elapsed <= mini(play.whistle_hold_ticks, stop.ticks_total / 3):
 		for p in s.players:
 			if p.is_free():
 				PlayerMotor.step(p, Vector2.ZERO, false, sim.config.movement, MatchSim.DT)
 			else:
 				PlayerMotor.step_action(p, sim.config.movement, play, sim.config.penalty, MatchSim.DT)
+		if stop.ticks_left == 0:
+			BreakRules.begin(sim, MatchPhase.Id.HALF_TIME if stop.next == Stoppage.Next.HALF_TIME else MatchPhase.Id.FULL_TIME)
 		return
 
 	var spots := _restart_spots(sim)

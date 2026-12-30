@@ -26,6 +26,15 @@ func _start() -> void:
 	pass
 
 
+## What the person is holding, turned to match the pitch. See ViewFrame.on_screen.
+func _sample() -> InputFrame:
+	var input := input_source.sample()
+	if frame.half == 2:
+		input.stick_x = -input.stick_x
+		input.stick_y = -input.stick_y
+	return input
+
+
 ## Fills frame for drawing. fraction is how far we are between two physics ticks, 0 to 1.
 func update_frame(_delta: float, _fraction: float) -> void:
 	pass

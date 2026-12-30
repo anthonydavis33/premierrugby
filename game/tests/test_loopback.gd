@@ -154,7 +154,7 @@ func test_client_leaving_ends_the_host_match() -> void:
 	check(await _connect_pair(0.0, 0.0), "connects")
 	client_session.leave()
 	await _wait_until(func() -> bool: return end_reasons.has("host"), 3.0)
-	check_eq(end_reasons.get("host", ""), "Your opponent disconnected", "host is told")
+	check_eq(end_reasons.get("host", ""), "Your opponent left the match", "host is told")
 
 
 func test_host_leaving_ends_the_client_match() -> void:
@@ -446,3 +446,68 @@ func test_set_pieces_are_fair_with_lag() -> void:
 			for source in [host_input, client_input]:
 				source.buttons = 0
 				source.stick = Vector2.ZERO
+
+
+## Cuts the line without a goodbye, as a network drop would.
+func _cut() -> void:
+	client_session._api.multiplayer_peer.close()
+
+
+func test_a_dropped_connection_comes_back() -> void:
+	check(await _connect_pair(100.0, 0.02), "connects")
+	var events: Array[String] = []
+	for side: NetSession in [host_session, client_session]:
+		var who := "host" if side == host_session else "client"
+		side.interrupted.connect(func() -> void: events.append(who + " lost"))
+		side.resumed.connect(func() -> void: events.append(who + " back"))
+	RefereeRules.blow(host.sim, Stoppage.Call.START, 1, Vector2.ZERO)
+	await _wait(2.0)
+	client_input.stick = Vector2.DOWN
+	_cut()
+	check(await _wait_until(func() -> bool: return host_session.status == NetSession.Status.LOST, 4.5), "host notices")
+	var tick := host.sim.state.tick
+	var before := _host_player().pos
+	check(await _wait_until(func() -> bool: return client_session.status == NetSession.Status.LOST, 4.5), "client notices")
+	check_eq(host.sim.state.tick, tick, "match stands still")
+	check(host_session.reconnect_seconds() <= 30, "countdown")
+	var started := Time.get_ticks_msec()
+	check(await _wait_until(func() -> bool: return host_session.status == NetSession.Status.ACTIVE \
+			and client_session.status == NetSession.Status.ACTIVE, 10.0), "comes back")
+	print("      reconnected %.1f s after the client noticed: %s" % [(Time.get_ticks_msec() - started) / 1000.0, events])
+	check_eq(events.size(), 4, "each side lost it and got it back once")
+	await _wait(0.5)
+	check(host.sim.state.frozen > 0, "short pause to get ready")
+	check(_host_player().pos.distance_to(before) < 0.01, "carries on from the same place")
+	await _wait(2.5)
+	check(_host_player().pos.y > before.y + 1.0, "client's stick works again")
+	check(client.last_correction < 0.3, "and both agree: %.2f" % client.last_correction)
+	check(end_reasons.is_empty(), "nobody was sent to the menu")
+
+
+func test_waiting_for_a_lost_connection_ends() -> void:
+	check(await _connect_pair(0.0, 0.0), "connects")
+	host_session._lose_connection()
+	client_session.leave()
+	host_session._lost_at_ms -= NetSession.RECONNECT_MS - 500.0
+	check(await _wait_until(func() -> bool: return end_reasons.has("host"), 2.0), "gives up")
+	check_eq(end_reasons.get("host", ""), "The connection was lost", "host is told")
+
+
+func test_a_stranger_cannot_join_a_match_in_progress() -> void:
+	check(await _connect_pair(0.0, 0.0), "connects")
+	var early := NetSession.new()
+	add_node(early)
+	early.ended.connect(func(r: String) -> void: end_reasons["early"] = r)
+	early.join(EnetBackend.new(port), 1, "127.0.0.1")
+	check(await _wait_until(func() -> bool: return end_reasons.has("early"), 4.0), "turned away while playing")
+	check("busy" in end_reasons.get("early", ""), "told why: %s" % [end_reasons])
+	check_eq(host_session.status, NetSession.Status.ACTIVE, "the match is not disturbed")
+	client_session.process_mode = Node.PROCESS_MODE_DISABLED
+	host_session._lose_connection()
+	var third := NetSession.new()
+	add_node(third)
+	third.ended.connect(func(r: String) -> void: end_reasons["third"] = r)
+	third.join(EnetBackend.new(port), 1, "127.0.0.1")
+	check(await _wait_until(func() -> bool: return end_reasons.has("third"), 4.0), "turned away")
+	check_eq(end_reasons.get("third", ""), "The host is in the middle of a match", "and told why")
+	check_eq(host_session.status, NetSession.Status.LOST, "host still waits for the right person")

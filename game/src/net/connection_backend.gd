@@ -22,5 +22,10 @@ func on_connected(_peer: MultiplayerPeer, _id: int) -> void:
 	pass
 
 
+## Push out anything still queued, just before closing on purpose.
+func flush(_peer: MultiplayerPeer) -> void:
+	pass
+
+
 func waiting_text() -> String:
 	return "Waiting for an opponent"

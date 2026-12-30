@@ -48,8 +48,11 @@ func _remember_positions() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if session.status == NetSession.Status.LOST:
+		_remember_positions()
+		return
 	_seq += 1
-	var input := input_source.sample()
+	var input := _sample()
 	input.seq = _seq
 	_recent.append(input)
 	if _recent.size() > net.input_redundancy:

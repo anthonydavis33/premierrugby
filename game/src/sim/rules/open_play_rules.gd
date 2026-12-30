@@ -50,9 +50,9 @@ func _buttons(sim: MatchSim, team: int, input: InputFrame) -> void:
 	if carrying or pass_coming:
 		# A pass pressed while the ball is still in the air is thrown as soon as it is caught.
 		if sim.pressed(team, input, InputFrame.LEFT):
-			start_pass(s, team, -1)
+			start_pass(s, team, MatchSim.pass_side(s, InputFrame.LEFT))
 		elif sim.pressed(team, input, InputFrame.RIGHT):
-			start_pass(s, team, 1)
+			start_pass(s, team, MatchSim.pass_side(s, InputFrame.RIGHT))
 		_charge_pass(sim, team, input, carrying)
 	else:
 		s.pass_side[team] = 0
@@ -111,7 +111,7 @@ func _charge_pass(sim: MatchSim, team: int, input: InputFrame, carrying: bool) -
 	if side == 0:
 		return
 	if s.pass_released[team] == 0:
-		if input.held(InputFrame.LEFT if side < 0 else InputFrame.RIGHT):
+		if input.held(MatchSim.pass_button(s, side)):
 			s.pass_ticks[team] = mini(s.pass_ticks[team] + 1, 255)
 		else:
 			s.pass_released[team] = 1

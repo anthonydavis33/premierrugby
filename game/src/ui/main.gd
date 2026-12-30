@@ -2,11 +2,13 @@ class_name Main
 extends Node
 ## Starts the game, swaps screens, and handles launch options and debug keys.
 ##
-## Options go after "--":  --solo  --bot  --host  --join=ADDRESS  --port=N  --rtt=MS  --loss=PERCENT  --pad=N|none
+## Options go after "--":  --solo  --bot  --host  --join=ADDRESS  --port=N  --rtt=MS  --loss=PERCENT  --pad=N|none  --half=MINUTES
 
 const CONNECT_SCREEN: PackedScene = preload("res://scenes/connect_screen.tscn")
 const MATCH_SCREEN: PackedScene = preload("res://scenes/match.tscn")
 const LATENCY_STEPS: Array[float] = [0.0, 50.0, 100.0, 150.0, 200.0]
+## Leaving a match in progress takes two presses this close together.
+const LEAVE_WINDOW_MS: int = 3000
 const LOSS_STEPS: Array[float] = [0.0, 0.02, 0.05, 0.1]
 
 @export var match_config: MatchConfig
@@ -20,6 +22,12 @@ var _port: int
 ## --bot: the AI plays for this window. Only works on the host.
 var _bot_plays_here: bool = false
 var _solo: bool = false
+var _settings := MenuSettings.new()
+## match_config with the chosen match length.
+var _config: MatchConfig
+## --half: minutes, overriding the menu. 0 if not given.
+var _half_option: float = 0.0
+var _leave_pressed_ms: int = -LEAVE_WINDOW_MS
 
 @onready var _session: NetSession = $NetSession
 @onready var _screen: Node = $Screen
@@ -28,6 +36,8 @@ var _solo: bool = false
 
 func _ready() -> void:
 	var options := _parse_options(OS.get_cmdline_user_args())
+	_settings.load_from()
+	_half_option = clampf(float(options.get("half", "0")), 0.0, 15.0)
 	_port = int(options.get("port", str(net_config.default_port)))
 	_bot_plays_here = options.has("bot")
 	_input = DeviceInput.new(options.get("pad", ""))
@@ -59,19 +69,28 @@ static func _parse_options(args: PackedStringArray) -> Dictionary[String, String
 	return out
 
 
+func _use_length() -> void:
+	_config = match_config.duplicate()
+	_config.half_minutes = _half_option if _half_option > 0.0 else _settings.half_minutes
+
+
 func _start_solo() -> void:
 	_solo = true
+	_use_length()
 	_session.start_offline()
 
 
 func _start_host() -> void:
 	_solo = false
+	_use_length()
 	_connect_screen.set_busy(true)
 	_session.host(EnetBackend.new(_port), match_config.fingerprint())
 
 
 func _start_join(target: String) -> void:
 	_solo = false
+	_settings.address = target.strip_edges()
+	_use_length()
 	_connect_screen.set_busy(true)
 	_session.join(EnetBackend.new(_port), match_config.fingerprint(), target)
 
@@ -87,10 +106,16 @@ func _show_connect_screen(message: String) -> void:
 	_clear_screen()
 	_connect_screen = CONNECT_SCREEN.instantiate()
 	_screen.add_child(_connect_screen)
+	_connect_screen.setup(_settings)
+	_connect_screen.quit_requested.connect(get_tree().quit)
 	_connect_screen.solo_requested.connect(_start_solo)
 	_connect_screen.host_requested.connect(_start_host)
 	_connect_screen.join_requested.connect(_start_join)
 	_connect_screen.cancel_requested.connect(_leave)
+	# Only remember what was chosen in the menu, not launch options.
+	for chosen: Signal in [_connect_screen.solo_requested, _connect_screen.host_requested]:
+		chosen.connect(_settings.save_to)
+	_connect_screen.join_requested.connect(func(_target: String) -> void: _settings.save_to())
 	_connect_screen.show_status(message)
 
 
@@ -107,12 +132,22 @@ func _on_match_ready(team: int) -> void:
 	_clear_screen()
 	match_screen = MATCH_SCREEN.instantiate()
 	_screen.add_child(match_screen)
-	match_screen.setup(match_config, net_config, _session, team, _input)
+	match_screen.setup(_config, net_config, _session, team, _input)
 	var host := match_screen.driver as HostDriver
 	if host != null and _solo:
 		host.bots[1 - team] = BotPlayer.new(1 - team, bot_config)
 	if host != null and _bot_plays_here:
 		host.bots[team] = BotPlayer.new(team, bot_config)
+
+
+func _ask_to_leave() -> void:
+	var now := Time.get_ticks_msec()
+	if match_screen.is_over() or now - _leave_pressed_ms < LEAVE_WINDOW_MS:
+		_leave_pressed_ms = -LEAVE_WINDOW_MS
+		_leave()
+		return
+	_leave_pressed_ms = now
+	match_screen.show_notice("Press Esc / Back again to leave the match")
 
 
 func _input_next(steps: Array[float], current: float) -> float:
@@ -127,7 +162,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_overlay.visible = not _overlay.visible
 	elif event.is_action_pressed(&"leave_match") and match_screen != null:
 		if DisplayServer.window_is_focused():
-			_leave()
+			_ask_to_leave()
 	elif event.is_action_pressed(&"debug_latency") and _session.is_host:
 		_session.conditioner.round_trip_ms = _input_next(LATENCY_STEPS, _session.conditioner.round_trip_ms)
 	elif event.is_action_pressed(&"debug_loss") and _session.is_host:
@@ -139,6 +174,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	if match_screen != null and Time.get_ticks_msec() - _leave_pressed_ms > LEAVE_WINDOW_MS:
+		match_screen.show_notice("")
 	if not _overlay.visible:
 		return
 	var text := "%d fps   ping %d ms\n" % [Engine.get_frames_per_second(), roundi(_session.ping_ms)]

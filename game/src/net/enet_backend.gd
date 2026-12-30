@@ -2,7 +2,9 @@ class_name EnetBackend
 extends ConnectionBackend
 ## Direct IP over UDP. Join targets look like "192.168.1.20" or "192.168.1.20:7777".
 
-const MAX_CLIENTS: int = 1
+## More than one, so someone reconnecting is not kept out by their own dead connection. NetSession only
+## ever talks to one.
+const MAX_CLIENTS: int = 4
 
 var _port: int
 
@@ -44,8 +46,29 @@ func on_connected(peer: MultiplayerPeer, id: int) -> void:
 	link.set_timeout(32, 5000, 10000)
 
 
+func flush(peer: MultiplayerPeer) -> void:
+	var enet := peer as ENetMultiplayerPeer
+	if enet.host != null:
+		enet.host.flush()
+
+
 func waiting_text() -> String:
-	return "Waiting for an opponent on UDP port %d" % _port
+	var text := "Waiting for an opponent on UDP port %d" % _port
+	var addresses := local_addresses()
+	if not addresses.is_empty():
+		text += "\nOn your own network they join: %s" % " or ".join(addresses)
+	return text + "\nOver the internet: see docs/hosting.md"
+
+
+## Addresses other machines on the same network can use.
+static func local_addresses() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for address in IP.get_local_addresses():
+		var parts := address.split(".")
+		if parts.size() == 4 and (parts[0] == "10" or address.begins_with("192.168.") \
+				or (parts[0] == "172" and int(parts[1]) in range(16, 32))):
+			out.append(address)
+	return out
 
 
 ## Returns {} when the text is not a usable address.

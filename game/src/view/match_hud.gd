@@ -39,23 +39,34 @@ const NEXT: Dictionary[Stoppage.Next, String] = {
 	Stoppage.Next.PENALTY: "Penalty to %s",
 	Stoppage.Next.SCRUM: "Scrum, %s ball",
 	Stoppage.Next.LINEOUT: "Lineout, %s throw",
+	Stoppage.Next.HALF_TIME: "That is half time",
+	Stoppage.Next.FULL_TIME: "That is full time",
 }
 
-@onready var _score: Label = $Score
+@onready var _scoreboard: Scoreboard = $Scoreboard
+@onready var _break: BreakView = $Break
+@onready var _notice: Label = $Notice
 @onready var _team: Label = $TeamLabel
 @onready var _call: Label = $Call
 @onready var _call_detail: Label = $Call/Detail
 @onready var _hint: Label = $Hint
 
 
-func setup(team: int) -> void:
-	_team.text = "You are %s, attacking %s" % [
-		ViewScale.TEAM_NAMES[team], "up" if MatchSim.attack_dir(team) == Vector2.UP else "down"]
+func setup(team: int, config: MatchConfig) -> void:
+	_break.setup(config)
 	_team.modulate = ViewScale.TEAM_COLORS[team].lightened(0.4)
 
 
-func show_state(f: ViewFrame, pitch: PitchConfig) -> void:
-	_score.text = "%s %d - %d %s" % [ViewScale.TEAM_NAMES[0], f.scores[0], f.scores[1], ViewScale.TEAM_NAMES[1]]
+## A line of text near the bottom, or "" for none.
+func show_notice(text: String) -> void:
+	_notice.text = text
+
+
+func show_state(f: ViewFrame, pitch: PitchConfig, reconnect_seconds: int) -> void:
+	_scoreboard.show_state(f)
+	_break.show_state(f, reconnect_seconds)
+	_team.text = "You are %s, attacking %s" % [
+		ViewScale.TEAM_NAMES[f.local_team], "up" if f.up_team == f.local_team else "down"]
 	_call.visible = f.call_id != Stoppage.Call.NONE
 	if _call.visible:
 		# Small and out of the way while a penalty is being aimed.
@@ -65,11 +76,14 @@ func show_state(f: ViewFrame, pitch: PitchConfig) -> void:
 		_call.anchor_top = 0.17 if small else 0.25
 		_call.anchor_bottom = _call.anchor_top
 		_call.text = CALLS[f.call_id]
-		_call_detail.text = NEXT[f.call_next] % ViewScale.TEAM_NAMES[f.call_team]
+		var next := NEXT[f.call_next]
+		_call_detail.text = next % ViewScale.TEAM_NAMES[f.call_team] if "%s" in next else next
 		if REASONS.has(f.call_id):
 			_call_detail.text = "%s\n%s" % [REASONS[f.call_id], _call_detail.text]
 		_call_detail.modulate = ViewScale.TEAM_COLORS[f.call_team].lightened(0.4)
-	if f.penalty != null:
+	if f.phase == MatchPhase.Id.HALF_TIME or f.phase == MatchPhase.Id.FULL_TIME:
+		_hint.text = ""
+	elif f.penalty != null:
 		if f.penalty.team != f.local_team:
 			_hint.text = "They are choosing (%d)     move and LB / Q: get into position" % f.seconds_left
 		elif f.kick_marker.is_finite():
@@ -105,7 +119,7 @@ func show_state(f: ViewFrame, pitch: PitchConfig) -> void:
 		else:
 			_hint.text = "Get ready to defend     LB / Q: switch player"
 	elif f.ball_holder == f.controlled:
-		if pitch.in_goal_for(f.positions[f.controlled], MatchSim.attack_dir(f.local_team)):
+		if pitch.in_goal_for(f.positions[f.controlled], f.attack_dir(f.local_team)):
 			_hint.text = "A / Space: score the try"
 		else:
 			_hint.text = "LB / Q: pass left     RB / E: pass right     hold: long pass     hold X / J: punt     B / K: grubber     Y / L: drop goal"

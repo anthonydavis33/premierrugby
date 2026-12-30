@@ -163,7 +163,7 @@ static func goes_over(sim: MatchSim) -> bool:
 static func check_drop_goal(sim: MatchSim) -> void:
 	if goes_over(sim):
 		var team := sim.state.ball.last_team
-		sim.state.scores[team] += sim.config.kick.drop_goal_points
+		sim.state.add_score(team, MatchState.Stat.DROP_GOALS, sim.config.kick.drop_goal_points)
 		RefereeRules.blow(sim, Stoppage.Call.DROP_GOAL, team, Vector2.ZERO, Stoppage.Next.KICKOFF)
 
 

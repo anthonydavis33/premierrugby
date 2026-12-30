@@ -25,7 +25,8 @@ func validate() -> String:
 	return ""
 
 
-## Both machines must simulate with the same numbers, so the handshake compares this.
+## Both machines must simulate with the same numbers, so the handshake compares this. Match length is
+## left out: the host chooses it, and the client gets it with everything else the host sends.
 func fingerprint() -> int:
 	return _describe(self).hash()
 
@@ -34,6 +35,8 @@ static func _describe(res: Resource) -> String:
 	var out := ""
 	for prop: Dictionary in res.get_property_list():
 		if not (int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		if prop["name"] == "half_minutes":
 			continue
 		var value: Variant = res.get(prop["name"])
 		out += "%s=%s;" % [prop["name"], _describe(value) if value is Resource else var_to_str(value)]

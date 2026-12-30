@@ -96,7 +96,20 @@
   keep more of their own ball, less accurate people keep less.
 - **Who takes part (M7):** numbers 1 to 3 are the forwards, 2 throws, and 4 plays it from the base. Everyone else is held 5 m
   back at a scrum and 10 m at a lineout until it is won, and the losing side until it is out.
-- **Snapshot size:** 310 bytes since M7, still one small packet.
+- **Clock (M8):** starts with the kickoff of each half and never stops, so a match takes about 15 minutes. The host picks the
+  length and runs the clock.
+- **Time up (M8):** play goes on until the ball is dead. A try still gets its conversion, a penalty can still be taken, a
+  penalty kicked to touch still gets its lineout, and a bad kickoff does not end the half. A scrum or lineout given before
+  time ran out is played. There is no kickoff if time would run out before it.
+- **Half time (M8):** 15 seconds, or until both people press. The other team kicks off the second half.
+- **Swapping ends (M8):** only the picture turns around. In the sim Red always attacks up. `ViewFrame.on_screen` turns the
+  frame, and the drivers turn the stick and pass buttons to match.
+- **Full time (M8):** level scores are a draw. A rematch starts when both press, and the other team kicks off first.
+- **Lost connection (M8):** play freezes for up to 30 seconds while the client keeps trying, then carries on from the same
+  moment after two seconds to get ready. A secret from the host lets only the same person back in. Leaving on purpose
+  ends the match at once and nobody is given the win. A match cannot survive the host's game closing.
+- **AI after time (M8):** if it is ahead with the ball, it kicks it out.
+- **Snapshot size:** 326 bytes since M8, still one small packet.
 - **Passing (M2):** with the ball, LB passes left and RB right on screen. Tap for the nearest teammate, hold to skip one.
   A pass pressed while the ball is in the air is thrown on the catch. Control follows the ball.
 - **Forward passes (M2):** judged against the passer's own movement, as in the real law, and only if the ball also goes

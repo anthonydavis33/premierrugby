@@ -23,6 +23,7 @@ func _start() -> void:
 		sim.begin_match()
 	remote_inputs = InputBuffer.new(net.input_buffer_target, net.input_buffer_max)
 	session.input_received.connect(_on_input)
+	session.resumed.connect(func() -> void: sim.state.frozen = net.resume_ticks)
 	_remember_positions()
 
 
@@ -37,8 +38,11 @@ func _on_input(body: PackedByteArray) -> void:
 
 func _physics_process(_delta: float) -> void:
 	_remember_positions()
+	if session.status == NetSession.Status.LOST:
+		# The match waits for them.
+		return
 	_seq += 1
-	var mine := bots[local_team].think(sim) if bots.has(local_team) else input_source.sample()
+	var mine := bots[local_team].think(sim) if bots.has(local_team) else _sample()
 	mine.seq = _seq
 	_last_input = mine
 	var theirs: InputFrame

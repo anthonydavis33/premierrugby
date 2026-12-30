@@ -44,6 +44,11 @@ extends Resource
 @export var line_first_depth: float = 3.0
 @export var line_extra_depth: float = 1.5
 
+@export_group("Breaks")
+@export var half_time_ticks: int = 900
+## Presses this soon are ignored, so nobody skips the result by accident.
+@export var break_min_ticks: int = 45
+
 @export_group("Restarts")
 @export var whistle_ticks: int = 150
 @export var try_ticks: int = 210

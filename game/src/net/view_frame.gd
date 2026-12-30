@@ -21,6 +21,18 @@ var ball_height: float
 ## Index of the carrier, or -1.
 var ball_holder: int = -1
 
+## Which team attacks up the screen. They swap for the second half.
+var up_team: int = 0
+var half: int = 1
+## Seconds left on the clock, and whether it has run out with play still going on.
+var clock_left: int
+var time_up: bool
+## Half time and full time.
+var stats: PackedInt32Array
+var ready: PackedInt32Array = [0, 0]
+var break_time: float
+var frozen: int
+
 var scores: PackedInt32Array = [0, 0]
 ## The referee's call, or NONE while play is on, and who gets the ball.
 var call_id: Stoppage.Call = Stoppage.Call.NONE
@@ -81,6 +93,13 @@ func copy_status(index: int, p: PlayerState) -> void:
 ## Things that are always shown exactly as the host last said.
 func copy_official(state: MatchState) -> void:
 	phase = state.phase
+	half = state.half
+	clock_left = ceili(maxf(0.0, state.half_ticks - state.clock) / MatchSim.TICK_RATE)
+	time_up = ClockRules.time_up(state)
+	stats = state.stats
+	ready = state.ready
+	break_time = float(state.break_ticks) / MatchSim.TICK_RATE
+	frozen = state.frozen
 	scores = state.scores
 	# A penalty call stays up while its team decides, so there is time to read why.
 	var showing := state.stoppage.active() or state.phase == MatchPhase.Id.PENALTY
@@ -136,3 +155,50 @@ func ball_spot(ball: BallState, loose_pos: Vector2) -> Vector2:
 	if ball.mode == BallState.Mode.CARRIED:
 		return positions[ball.holder] + Vector2.from_angle(facings[ball.holder]) * 0.55
 	return loose_pos
+
+
+## Which way a team attacks on screen. Only correct on the frame the views get.
+func attack_dir(team: int) -> Vector2:
+	return Vector2.UP if team == up_team else Vector2.DOWN
+
+
+## The frame as it should look on screen. In the second half that is a half turn of this one, because in
+## the sim the teams never swap ends. Like changing the view transform and leaving the world alone.
+func on_screen() -> ViewFrame:
+	if half == 1:
+		return self
+	var out := ViewFrame.new(team_size, local_team)
+	for prop: Dictionary in get_property_list():
+		if int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			out.set(prop["name"], get(prop["name"]))
+	out.up_team = 1
+	out.positions = PackedVector2Array()
+	out.facings = PackedFloat32Array()
+	for i in positions.size():
+		out.positions.append(-positions[i])
+		out.facings.append(facings[i] + PI)
+	out.ball_pos = -ball_pos
+	out.call_mark = -call_mark
+	out.kick_marker = -kick_marker
+	out.landing = -landing
+	out.offside_lines = [-offside_lines[0], -offside_lines[1]]
+	if ruck != null:
+		out.ruck = RuckState.new()
+		out.ruck.copy_from(ruck)
+		out.ruck.mark = -ruck.mark
+	if set_piece != null:
+		out.set_piece = SetPiece.new()
+		out.set_piece.copy_from(set_piece)
+		out.set_piece.mark = -set_piece.mark
+	out.set_kick = _turned_kick(set_kick)
+	out.penalty = _turned_kick(penalty)
+	return out
+
+
+static func _turned_kick(kick: SetKick) -> SetKick:
+	if kick == null:
+		return null
+	var out := SetKick.new()
+	out.copy_from(kick)
+	out.spot = -kick.spot
+	return out

@@ -13,6 +13,8 @@ extends Resource
 @export var input_buffer_target: int = 2
 @export var input_buffer_max: int = 8
 @export var max_pending_inputs: int = 120
+## Play stays frozen this long after a lost connection comes back.
+@export var resume_ticks: int = 120
 
 @export_group("Correction smoothing")
 @export var smoothing_rate: float = 12.0

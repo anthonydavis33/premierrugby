@@ -3,6 +3,7 @@ extends RefCounted
 ## The complete state of a match. Everything here is replicated to the client.
 
 const TEAMS: int = 2
+enum Stat { TRIES, CONVERSIONS, PENALTIES, DROP_GOALS }
 
 var tick: int = 0
 var phase: MatchPhase.Id = MatchPhase.Id.OPEN_PLAY
@@ -18,6 +19,22 @@ var set_kick := SetKick.new()
 var set_piece := SetPiece.new()
 var offside := OffsideState.new()
 var scores: PackedInt32Array = [0, 0]
+## How each team scored: team 0's Stats, then team 1's.
+var stats: PackedInt32Array = [0, 0, 0, 0, 0, 0, 0, 0]
+## 1 or 2. In the second half the teams have swapped ends, but only on screen: in here team 0 always
+## attacks up. ViewFrame and the drivers turn the picture and the stick around.
+var half: int = 1
+## Ticks played this half, and how long a half is. The host decides the length.
+var clock: int = 0
+var clock_on: bool = false
+var half_ticks: int = 0
+## Who kicked off the first half.
+var first_kicker: int = 0
+## Half time and full time only: how long it has been, and who has pressed to go on.
+var break_ticks: int = 0
+var ready: PackedInt32Array = [0, 0]
+## Everything stands still for this long, after a lost connection comes back.
+var frozen: int = 0
 ## Index into players of the player each person is running.
 var controlled: PackedInt32Array = [0, 0]
 ## Buttons held last tick, per team, for detecting fresh presses.
@@ -36,6 +53,11 @@ func _init(size: int) -> void:
 	for i in size * TEAMS:
 		players.append(PlayerState.new())
 	controlled = [0, size]
+
+
+func add_score(team: int, stat: Stat, points: int) -> void:
+	scores[team] += points
+	stats[team * Stat.size() + stat] += 1
 
 
 func team_of(index: int) -> int:
@@ -75,6 +97,15 @@ func copy_from(o: MatchState) -> void:
 	kick_kind = o.kick_kind.duplicate()
 	kick_ticks = o.kick_ticks.duplicate()
 	scores = o.scores.duplicate()
+	stats = o.stats.duplicate()
+	half = o.half
+	clock = o.clock
+	clock_on = o.clock_on
+	half_ticks = o.half_ticks
+	first_kicker = o.first_kicker
+	break_ticks = o.break_ticks
+	ready = o.ready.duplicate()
+	frozen = o.frozen
 	controlled = o.controlled.duplicate()
 	prev_buttons = o.prev_buttons.duplicate()
 	pass_side = o.pass_side.duplicate()

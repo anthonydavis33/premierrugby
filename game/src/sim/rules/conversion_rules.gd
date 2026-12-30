@@ -37,7 +37,7 @@ func step(sim: MatchSim, inputs: Array[InputFrame], only_team: int) -> void:
 		return
 	var attack := MatchSim.attack_dir(kick.team)
 	if KickRules.goes_over(sim):
-		s.scores[kick.team] += kick.points
+		s.add_score(kick.team, MatchState.Stat.PENALTIES if _is_penalty(sim) else MatchState.Stat.CONVERSIONS, kick.points)
 		RefereeRules.blow(sim, Stoppage.Call.PENALTY_GOAL if _is_penalty(sim) else Stoppage.Call.CONVERTED, kick.team, Vector2.ZERO, Stoppage.Next.KICKOFF)
 	elif s.ball.bounces > 0 or s.ball.pos.dot(attack) > sim.config.pitch.length * 0.5 + 1.0:
 		if _is_penalty(sim):

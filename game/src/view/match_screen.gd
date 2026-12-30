@@ -41,14 +41,15 @@ func setup(config: MatchConfig, net: NetConfig, session: NetSession, team: int, 
 		_views.append(view)
 	driver.update_frame(0.0, 1.0)
 	_camera.setup(config.pitch, driver.frame.ball_pos)
-	_hud.setup(team)
+	_hud.setup(team, config)
 
 
 func _process(delta: float) -> void:
 	if driver == null:
 		return
 	driver.update_frame(delta, Engine.get_physics_interpolation_fraction())
-	var f := driver.frame
+	# Everything below draws the frame as turned for this half.
+	var f := driver.frame.on_screen()
 	for i in _views.size():
 		_views[i].show_state(f.positions[i], f.facings[i], f.staminas[i], f.exhausted[i] != 0,
 				i == f.controlled, f.actions[i] as PlayerState.Action, f.lifts[i])
@@ -57,7 +58,8 @@ func _process(delta: float) -> void:
 	_kick.show_state(f)
 	_offside.show_state(f)
 	_set_piece.show_state(f)
-	_hud.show_state(f, _config.pitch)
+	var session := driver.session
+	_hud.show_state(f, _config.pitch, session.reconnect_seconds() if session.status == NetSession.Status.LOST else -1)
 	# Mostly the ball, leaning towards the player you run.
 	var focus := f.ball_pos.lerp(f.positions[f.controlled], CAMERA_PLAYER_WEIGHT)
 	if f.set_kick != null or (f.call_id != Stoppage.Call.NONE and f.call_next == Stoppage.Next.CONVERSION):
@@ -69,3 +71,12 @@ func _process(delta: float) -> void:
 	elif f.landing.is_finite():
 		focus = f.ball_pos.lerp(f.landing, 0.5)
 	_camera.follow(focus, delta)
+
+
+func show_notice(text: String) -> void:
+	_hud.show_notice(text)
+
+
+## The result is up, so leaving loses nothing.
+func is_over() -> bool:
+	return driver.frame.phase == MatchPhase.Id.FULL_TIME

@@ -46,7 +46,7 @@ func _draw_conversion() -> void:
 	var cfg := _config.kick
 	var from := kick.spot * ViewScale.PX_PER_M
 	var aiming := kick.stage == SetKick.Stage.AIM
-	var posts := MatchSim.attack_dir(kick.team) * _config.pitch.length * 0.5 - kick.spot
+	var posts := _frame.attack_dir(kick.team) * _config.pitch.length * 0.5 - kick.spot
 	var aim := ConversionRules.aim_at(_frame.set_kick_time, cfg) if aiming else kick.aim
 	draw_line(from, from + posts.rotated(aim) * 1.08 * ViewScale.PX_PER_M,
 			Color("ffe14d") if aiming else Color.WHITE, 3.0)

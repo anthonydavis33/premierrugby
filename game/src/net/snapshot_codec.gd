@@ -3,8 +3,7 @@ extends RefCounted
 ## Packs a whole MatchState into one small packet. Positions are centimetres.
 ## The writer and reader must list the same fields in the same order.
 
-const HEADER: int = 128
-const PLAYER: int = 13
+static var _sizes: Dictionary[int, int] = {}
 
 
 class Snapshot:
@@ -12,8 +11,11 @@ class Snapshot:
 	var acked_seq: int
 
 
-static func packet_size(player_count: int) -> int:
-	return HEADER + player_count * PLAYER
+## Every packet for a team size is the same length. Measured once, by writing one.
+static func packet_size(team_size: int) -> int:
+	if not _sizes.has(team_size):
+		_sizes[team_size] = encode(MatchState.new(team_size), 0).size()
+	return _sizes[team_size]
 
 
 static func encode(state: MatchState, acked_seq: int) -> PackedByteArray:
@@ -30,6 +32,13 @@ static func encode(state: MatchState, acked_seq: int) -> PackedByteArray:
 		w.put_u8(state.pass_released[team])
 		w.put_u8(state.kick_kind[team])
 		w.put_u8(state.kick_ticks[team])
+	w.put_u8((state.half - 1) | (2 if state.clock_on else 0) | state.first_kicker << 2 | state.ready[0] << 3 | state.ready[1] << 4)
+	w.put_u16(mini(state.clock, 65535))
+	w.put_u16(mini(state.half_ticks, 65535))
+	w.put_u16(mini(state.break_ticks, 65535))
+	w.put_u8(state.frozen)
+	for n in state.stats.size():
+		w.put_u8(state.stats[n])
 	var ball := state.ball
 	w.put_u8(ball.mode)
 	_put_vec(w, ball.pos)
@@ -113,7 +122,7 @@ static func encode(state: MatchState, acked_seq: int) -> PackedByteArray:
 static func decode(data: PackedByteArray, team_size: int) -> Snapshot:
 	var state := MatchState.new(team_size)
 	var count := state.players.size()
-	if data.size() != packet_size(count):
+	if data.size() != packet_size(team_size):
 		return null
 	var r := StreamPeerBuffer.new()
 	r.data_array = data
@@ -139,6 +148,17 @@ static func decode(data: PackedByteArray, team_size: int) -> Snapshot:
 		state.kick_ticks[team] = r.get_u8()
 		if state.kick_kind[team] >= BallState.Kick.size():
 			return null
+	var flow := r.get_u8()
+	state.half = 1 + (flow & 1)
+	state.clock_on = (flow & 2) != 0
+	state.first_kicker = flow >> 2 & 1
+	state.ready = [flow >> 3 & 1, flow >> 4 & 1]
+	state.clock = r.get_u16()
+	state.half_ticks = r.get_u16()
+	state.break_ticks = r.get_u16()
+	state.frozen = r.get_u8()
+	for n in state.stats.size():
+		state.stats[n] = r.get_u8()
 	var ball := state.ball
 	var mode := r.get_u8()
 	ball.pos = _get_vec(r)

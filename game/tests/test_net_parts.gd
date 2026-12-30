@@ -89,6 +89,15 @@ func test_snapshot_round_trip() -> void:
 	piece.cues = [90, 135]
 	piece.presses = [0, 131, 0, 140]
 	piece.picks = [2, 0]
+	sim.state.stats = [1, 2, 3, 4, 5, 6, 7, 8]
+	sim.state.half = 2
+	sim.state.clock = 25201
+	sim.state.clock_on = true
+	sim.state.half_ticks = 36000
+	sim.state.first_kicker = 1
+	sim.state.break_ticks = 700
+	sim.state.ready = [0, 1]
+	sim.state.frozen = 90
 	var data := SnapshotCodec.encode(sim.state, 77)
 	check(data.size() < 350, "snapshot is %d bytes" % data.size())
 	var snap := SnapshotCodec.decode(data, 7)
@@ -122,6 +131,9 @@ func test_snapshot_round_trip() -> void:
 	var sp := snap.state.set_piece
 	check_eq([sp.team, sp.mark, sp.ticks, sp.winner, sp.won_at, sp.cues, sp.presses, sp.picks],
 			[1, Vector2(-25, 13.5), 171, 0, 150, piece.cues, piece.presses, piece.picks], "set piece")
+	var m := snap.state
+	check_eq([m.stats, m.half, m.clock, m.clock_on, m.half_ticks, m.first_kicker, m.break_ticks, m.ready, m.frozen],
+			[sim.state.stats, 2, 25201, true, 36000, 1, 700, PackedInt32Array([0, 1]), 90], "match flow")
 	var r := snap.state.ruck
 	check_eq([snap.state.phase, r.team, r.mark, r.ticks, r.winner, r.won_at, r.alone, r.last_press, r.last_good],
 			[MatchPhase.Id.RUCK, 1, ruck.mark, 300, 0, 130, 7, ruck.last_press, ruck.last_good], "ruck")

@@ -22,8 +22,7 @@ func show_state(f: ViewFrame, delta: float) -> void:
 	if f.ruck == null:
 		visible = false
 		return
-	# Up the screen is team 0's way.
-	var target := -f.ruck.balance * BAR_HALF * (1.0 if f.ruck.team == 0 else -1.0)
+	var target := -f.ruck.balance * BAR_HALF * (1.0 if f.ruck.team == f.up_team else -1.0)
 	_shown = lerpf(_shown, target, 1.0 - exp(-14.0 * delta)) if visible else target
 	visible = true
 	_frame = f
@@ -69,7 +68,7 @@ func _draw_bar() -> void:
 	draw_rect(Rect2(x - 9, -BAR_HALF - 3, 18, BAR_HALF * 2.0 + 6), Color(0, 0, 0, 0.7))
 	# Each team wants the marker at their colour.
 	for side: int in 2:
-		var top := -BAR_HALF if side == 0 else 0.0
+		var top := -BAR_HALF if side == _frame.up_team else 0.0
 		draw_rect(Rect2(x - 6, top, 12, BAR_HALF), Color(ViewScale.TEAM_COLORS[side], 0.55))
 	draw_rect(Rect2(x - 12, _shown - 4, 24, 8), Color.WHITE)
 	for side: int in 2:
@@ -77,7 +76,7 @@ func _draw_bar() -> void:
 		for i in _frame.team_size:
 			if _frame.actions[side * _frame.team_size + i] == PlayerState.Action.RUCK:
 				count += 1
-		_text(Vector2(x, -BAR_HALF - 10 if side == 0 else BAR_HALF + 24), str(count), 20,
+		_text(Vector2(x, -BAR_HALF - 10 if side == _frame.up_team else BAR_HALF + 24), str(count), 20,
 				ViewScale.TEAM_COLORS[side].lightened(0.45))
 
 

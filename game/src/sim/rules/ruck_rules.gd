@@ -192,9 +192,9 @@ static func play_from_base(sim: MatchSim, team: int, waited: int, release_ticks:
 		return
 	var side := 0
 	if sim.pressed(team, input, InputFrame.LEFT):
-		side = -1
+		side = MatchSim.pass_side(s, InputFrame.LEFT)
 	elif sim.pressed(team, input, InputFrame.RIGHT):
-		side = 1
+		side = MatchSim.pass_side(s, InputFrame.RIGHT)
 	if side == 0 and input.move().length() < 0.5 and waited < cfg.auto_pickup_ticks:
 		return
 	if s.phase == MatchPhase.Id.RUCK:

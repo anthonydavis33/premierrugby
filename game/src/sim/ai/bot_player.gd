@@ -45,6 +45,10 @@ func think(sim: MatchSim) -> InputFrame:
 	if s.stoppage.active():
 		_held_ticks = 0
 		return InputFrame.new()
+	if s.phase == MatchPhase.Id.HALF_TIME or s.phase == MatchPhase.Id.FULL_TIME:
+		# Always happy to carry on.
+		_held_ticks = 0
+		return InputFrame.create(Vector2.ZERO, InputFrame.ACTION if s.break_ticks % 60 > 55 else 0)
 	_tackle_wait = maxi(0, _tackle_wait - 1)
 	_pass_wait = maxi(0, _pass_wait - 1)
 	_switch_wait = maxi(0, _switch_wait - 1)
@@ -203,7 +207,7 @@ func _play_base(sim: MatchSim) -> Vector2:
 	var side := _pass_side(sim, s.players[s.controlled[_team]].pos, dir)
 	if side == 0:
 		return dir
-	_tap(InputFrame.LEFT if side < 0 else InputFrame.RIGHT, Vector2.ZERO)
+	_tap(MatchSim.pass_button(s, side), Vector2.ZERO)
 	return Vector2.ZERO
 
 
@@ -285,6 +289,10 @@ func _attack(sim: MatchSim) -> Vector2:
 			continue
 		threat = minf(threat, to.length())
 		steer += (-1.0 if to.x >= 0.0 else 1.0) * (1.0 - absf(to.x) / 6.0) * (1.0 - maxf(ahead, 0.0) / 12.0)
+	if ClockRules.time_up(s) and s.scores[_team] > s.scores[1 - _team] and _held_ticks == 0 and me.is_free():
+		# Ahead with time up: kick it out to end the half.
+		var side := 1.0 if me.pos.x >= 0.0 else -1.0
+		_tap(InputFrame.PUNT, Vector2(side, dir.y * 0.3).normalized(), sim.config.kick.full_power_ticks)
 	_maybe_kick(sim, me, dir, threat)
 	# Do not run into touch.
 	var edge := pitch.width * 0.5
@@ -295,7 +303,7 @@ func _attack(sim: MatchSim) -> Vector2:
 		var side := _pass_side(sim, me.pos, dir)
 		if side != 0:
 			_pass_wait = _cfg.pass_cooldown_ticks
-			_tap(InputFrame.LEFT if side < 0 else InputFrame.RIGHT, dir)
+			_tap(MatchSim.pass_button(s, side), dir)
 	return (dir + Vector2(clampf(steer, -1.2, 1.2), 0.0)).normalized()
 
 

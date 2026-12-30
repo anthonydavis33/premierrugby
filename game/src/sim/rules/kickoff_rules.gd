@@ -30,6 +30,7 @@ func step(sim: MatchSim, inputs: Array[InputFrame], only_team: int) -> void:
 				s.controlled[team] = PlayerSwitcher.pick(s, team, inputs[team].move(), s.ball.pos, sim.config.movement)
 			continue
 		if _take(sim, inputs[team]):
+			s.clock_on = true
 			sim.enter_phase(MatchPhase.Id.OPEN_PLAY)
 			return
 	BallRules.move(sim)

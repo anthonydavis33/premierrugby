@@ -31,6 +31,9 @@ func _init(match_config: MatchConfig) -> void:
 	_rules[MatchPhase.Id.PENALTY] = PenaltyRules.new()
 	_rules[MatchPhase.Id.SCRUM] = ScrumRules.new()
 	_rules[MatchPhase.Id.LINEOUT] = LineoutRules.new()
+	_rules[MatchPhase.Id.HALF_TIME] = BreakRules.new()
+	_rules[MatchPhase.Id.FULL_TIME] = _rules[MatchPhase.Id.HALF_TIME]
+	state.half_ticks = roundi(config.half_minutes * 60.0 * TICK_RATE)
 	place_formation()
 	enter_phase(MatchPhase.Id.OPEN_PLAY)
 
@@ -48,9 +51,33 @@ func has_phase(phase: MatchPhase.Id) -> bool:
 	return _rules.has(phase)
 
 
-## Team 0 kicks off.
 func begin_match() -> void:
-	RefereeRules.blow(self, Stoppage.Call.START, 0, Vector2.ZERO, Stoppage.Next.KICKOFF)
+	kick_off(state.first_kicker)
+
+
+## Starts a half. The clock starts when the ball is kicked.
+func kick_off(team: int) -> void:
+	RefereeRules.blow(self, Stoppage.Call.START, team, Vector2.ZERO, Stoppage.Next.KICKOFF)
+
+
+## The same two people again, on the same connection. The other team kicks off first this time.
+func rematch() -> void:
+	state.scores = [0, 0]
+	state.stats.fill(0)
+	state.half = 1
+	state.clock = 0
+	state.first_kicker = 1 - state.first_kicker
+	kick_off(state.first_kicker)
+
+
+## Which way a pass button throws, -1 or 1 across the pitch. The buttons follow the screen, which is
+## turned around in the second half.
+static func pass_side(s: MatchState, button: int) -> int:
+	return -1 if (button == InputFrame.LEFT) == (s.half == 1) else 1
+
+
+static func pass_button(s: MatchState, side: int) -> int:
+	return InputFrame.LEFT if pass_side(s, InputFrame.LEFT) == side else InputFrame.RIGHT
 
 
 ## Team 0 attacks up the screen, team 1 attacks down.
@@ -69,7 +96,8 @@ func place_formation() -> void:
 
 ## Advances one tick. inputs holds one frame per team.
 func step(inputs: Array[InputFrame]) -> void:
-	_rules[state.phase].step(self, inputs, -1)
+	if state.frozen == 0:
+		_rules[state.phase].step(self, inputs, -1)
 	_finish_tick(inputs, -1)
 	if authority:
 		_remember()
@@ -78,11 +106,12 @@ func step(inputs: Array[InputFrame]) -> void:
 ## Client prediction: advances only one team. The other team just carries on in a straight line,
 ## which is enough for our own defenders to react to.
 func step_predicted(team: int, input: InputFrame) -> void:
-	if not state.stoppage.active():
+	if not state.stoppage.active() and state.frozen == 0:
 		for i: int in state.members(1 - team):
 			state.players[i].pos += state.players[i].vel * DT
 	var inputs: Array[InputFrame] = [input, input]
-	_rules[state.phase].step(self, inputs, team)
+	if state.frozen == 0:
+		_rules[state.phase].step(self, inputs, team)
 	_finish_tick(inputs, team)
 
 
@@ -91,6 +120,10 @@ func _finish_tick(inputs: Array[InputFrame], only_team: int) -> void:
 		switch_lock[team] = maxi(0, switch_lock[team] - 1)
 		if only_team == -1 or only_team == team:
 			state.prev_buttons[team] = inputs[team].buttons
+	if state.frozen > 0:
+		state.frozen -= 1
+	else:
+		ClockRules.step(state)
 	state.tick += 1
 
 
