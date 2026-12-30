@@ -28,7 +28,7 @@ static func move(sim: MatchSim, team: int) -> void:
 	var chaser := -1
 	if s.phase == MatchPhase.Id.OPEN_PLAY and (ball.mode == BallState.Mode.LOOSE \
 			or ball.mode == BallState.Mode.KICK) and ball.last_team != BallState.NOBODY:
-		chaser = s.nearest(team, anchor)
+		chaser = s.nearest(team, anchor, -1, true)
 
 	for i: int in s.members(team):
 		var p := s.players[i]
@@ -39,13 +39,16 @@ static func move(sim: MatchSim, team: int) -> void:
 			if p.vel.length() < 1.0:
 				p.facing = MatchSim.attack_dir(team).angle()
 		elif not p.is_free():
-			PlayerMotor.step_action(p, cfg, sim.config.play, MatchSim.DT)
+			PlayerMotor.step_action(p, cfg, sim.config.play, sim.config.penalty, MatchSim.DT)
 		elif i == ball.receiver and attacking:
 			AttackLine.meet_pass(p, ball, cfg)
 		elif i == chaser and ball.mode == BallState.Mode.KICK:
 			AttackLine.arrive(p, anchor, cfg)
 		elif i == chaser:
 			AttackLine.chase(p, ball.pos + ball.vel * 0.2, cfg)
+		elif p.offside and s.offside.kind == OffsideState.Kind.KICK:
+			# Ahead of the kicker: drift back until someone runs past.
+			AttackLine.run_to(p, p.pos - MatchSim.attack_dir(team) * 2.0, Vector2.ZERO, cfg)
 		elif spots.has(i):
 			AttackLine.run_to(p, spots[i], spot_vel, cfg)
 			if p.vel.length() < 1.0:

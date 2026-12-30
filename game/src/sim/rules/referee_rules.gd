@@ -12,6 +12,8 @@ static func blow(sim: MatchSim, call_id: Stoppage.Call, team: int, where: Vector
 	stop.call_id = call_id
 	stop.team = team
 	stop.next = next
+	stop.offender = BallState.NOBODY
+	OffsideRules.clear(sim)
 	var limit := Vector2(pitch.width, pitch.length) * 0.5 - Vector2.ONE * play.mark_margin
 	stop.mark = where.clamp(-limit, limit)
 	match call_id:
@@ -19,6 +21,8 @@ static func blow(sim: MatchSim, call_id: Stoppage.Call, team: int, where: Vector
 			stop.ticks_total = play.try_ticks
 		Stoppage.Call.START:
 			stop.ticks_total = play.start_ticks
+		_ when next == Stoppage.Next.PENALTY:
+			stop.ticks_total = sim.config.penalty.stoppage_ticks
 		_:
 			stop.ticks_total = play.whistle_ticks
 	stop.ticks_left = stop.ticks_total
@@ -33,6 +37,12 @@ static func blow(sim: MatchSim, call_id: Stoppage.Call, team: int, where: Vector
 		sim.enter_phase(MatchPhase.Id.OPEN_PLAY)
 
 
+## A penalty against one player, at the spot where it happened.
+static func penalise(sim: MatchSim, call_id: Stoppage.Call, offender: int, where: Vector2) -> void:
+	blow(sim, call_id, 1 - sim.state.team_of(offender), where, Stoppage.Next.PENALTY)
+	sim.state.stoppage.offender = offender
+
+
 static func check_out_of_play(sim: MatchSim) -> void:
 	var ball := sim.state.ball
 	var pitch := sim.config.pitch
@@ -43,6 +53,9 @@ static func check_out_of_play(sim: MatchSim) -> void:
 		KickRules.bad_kickoff(sim)
 	elif absf(ball.pos.y) > pitch.length * 0.5:
 		_dead_in_goal(sim)
+	elif ball.kind == BallState.Kick.PENALTY:
+		# A penalty kicked to touch: the kicking team keeps the ball.
+		blow(sim, Stoppage.Call.INTO_TOUCH, ball.last_team, ball.pos)
 	elif ball.mode == BallState.Mode.KICK and ball.bounces == 0 \
 			and ball.kicked_from.dot(MatchSim.attack_dir(other)) < pitch.length * 0.5 - pitch.kick_line:
 		# Straight out from outside your own 22: no ground gained.
@@ -94,7 +107,7 @@ static func step_stoppage(sim: MatchSim) -> void:
 			if p.is_free():
 				PlayerMotor.step(p, Vector2.ZERO, false, sim.config.movement, MatchSim.DT)
 			else:
-				PlayerMotor.step_action(p, sim.config.movement, play, MatchSim.DT)
+				PlayerMotor.step_action(p, sim.config.movement, play, sim.config.penalty, MatchSim.DT)
 		return
 
 	var spots := _restart_spots(sim)
@@ -121,7 +134,9 @@ static func step_stoppage(sim: MatchSim) -> void:
 				s.controlled[1 - stop.team] = s.nearest(1 - stop.team, deep)
 				KickoffRules.begin(sim, stop.team, stop.restart_player)
 			Stoppage.Next.CONVERSION:
-				ConversionRules.begin(sim, stop.team, stop.restart_player)
+				ConversionRules.begin(sim, stop.team, stop.restart_player, sim.config.kick.conversion_points)
+			Stoppage.Next.PENALTY:
+				PenaltyRules.begin(sim, stop.team, stop.restart_player)
 
 
 static func _restart_spots(sim: MatchSim) -> Dictionary[int, Vector2]:
@@ -132,7 +147,7 @@ static func _restart_spots(sim: MatchSim) -> Dictionary[int, Vector2]:
 	var attack := MatchSim.attack_dir(stop.team)
 	var receivers := s.members(stop.team)
 	receivers.erase(stop.restart_player)
-	if stop.next != Stoppage.Next.BALL_IN_HAND:
+	if stop.next == Stoppage.Next.KICKOFF or stop.next == Stoppage.Next.CONVERSION:
 		return _kick_spots(sim, receivers)
 	var out := AttackLine.spots(s, receivers, stop.mark, attack, pitch, play)
 	out[stop.restart_player] = stop.mark
@@ -143,9 +158,13 @@ static func _restart_spots(sim: MatchSim) -> Dictionary[int, Vector2]:
 		var xb := s.players[b].pos.x
 		return a < b if is_equal_approx(xa, xb) else xa < xb)
 	var gap := pitch.width / others.size()
+	var line := stop.mark.dot(attack) + play.defence_distance
+	if stop.next == Stoppage.Next.PENALTY:
+		# Never further back than their own try line.
+		line = minf(stop.mark.dot(attack) + sim.config.penalty.retreat, pitch.length * 0.5)
 	for n in others.size():
 		var x := -pitch.width * 0.5 + gap * (n + 0.5)
-		out[others[n]] = Vector2(x, stop.mark.y + attack.y * play.defence_distance)
+		out[others[n]] = Vector2(x, line * attack.y)
 	return out
 
 

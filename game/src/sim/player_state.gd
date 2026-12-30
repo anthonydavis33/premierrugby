@@ -8,6 +8,7 @@ enum Action {
 	DOWN,  ## On the ground.
 	GROUNDING,  ## Diving to score.
 	RUCK,  ## Running to a ruck or bound in it. action_ticks is their slot, from 1.
+	BIG_HIT,  ## A dive held into a big hit. Hits harder, but can be high.
 }
 
 var pos: Vector2 = Vector2.ZERO
@@ -18,6 +19,7 @@ var stamina: float = 1.0
 var exhausted: bool = false
 var action: Action = Action.NONE
 var action_ticks: int = 0
+var offside: bool = false
 
 
 func start_action(what: Action, ticks: int) -> void:
@@ -47,3 +49,4 @@ func copy_from(o: PlayerState) -> void:
 	exhausted = o.exhausted
 	action = o.action
 	action_ticks = o.action_ticks
+	offside = o.offside

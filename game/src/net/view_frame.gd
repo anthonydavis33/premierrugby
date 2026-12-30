@@ -12,6 +12,9 @@ var facings: PackedFloat32Array
 var staminas: PackedFloat32Array
 var exhausted: PackedByteArray
 var actions: PackedByteArray
+var offside: PackedByteArray
+## Each team's offside line at a ruck, as a y in metres. INF when there is none.
+var offside_lines: PackedFloat32Array = [INF, INF]
 
 var ball_pos: Vector2
 var ball_height: float
@@ -24,6 +27,12 @@ var call_id: Stoppage.Call = Stoppage.Call.NONE
 var call_team: int = 0
 var call_next: Stoppage.Next
 var call_mark: Vector2
+## Who the penalty was against, or -1.
+var call_offender: int = -1
+## A penalty waiting for its team to choose, or null. Read only.
+var penalty: SetKick
+var can_kick_at_goal: bool
+var seconds_left: int
 
 ## The ruck, or null outside one. Read only.
 var ruck: RuckState
@@ -51,19 +60,24 @@ func _init(size: int, team: int) -> void:
 	staminas.resize(count)
 	exhausted.resize(count)
 	actions.resize(count)
+	offside.resize(count)
 
 
 func copy_status(index: int, p: PlayerState) -> void:
 	staminas[index] = p.stamina
 	exhausted[index] = 1 if p.exhausted else 0
 	actions[index] = p.action
+	offside[index] = 1 if p.offside else 0
 
 
 ## Things that are always shown exactly as the host last said.
 func copy_official(state: MatchState) -> void:
 	phase = state.phase
 	scores = state.scores
-	call_id = state.stoppage.call_id if state.stoppage.active() else Stoppage.Call.NONE
+	# A penalty call stays up while its team decides, so there is time to read why.
+	var showing := state.stoppage.active() or state.phase == MatchPhase.Id.PENALTY
+	call_id = state.stoppage.call_id if showing else Stoppage.Call.NONE
+	call_offender = state.stoppage.offender if showing else -1
 	call_team = state.stoppage.team
 	call_next = state.stoppage.next
 	call_mark = state.stoppage.mark
@@ -77,6 +91,11 @@ func copy_kicks(sim: MatchSim, input: InputFrame, fraction: float) -> void:
 	set_kick_time = s.set_kick.ticks - 1.0 + fraction
 	kickoff_team = s.set_kick.team if s.phase == MatchPhase.Id.KICKOFF else -1
 	landing = KickRules.landing(ball, sim.config.kick) if ball.mode == BallState.Mode.KICK else Vector2.INF
+	penalty = s.set_kick if s.phase == MatchPhase.Id.PENALTY else null
+	can_kick_at_goal = PenaltyRules.can_kick_at_goal(s.set_kick.spot, s.set_kick.team, sim.config)
+	seconds_left = ceili(maxf(0.0, sim.config.penalty.choose_ticks - s.set_kick.ticks) / MatchSim.TICK_RATE)
+	for team in MatchState.TEAMS:
+		offside_lines[team] = OffsideRules.ruck_line(sim, team) if s.phase == MatchPhase.Id.RUCK else INF
 	kick_marker = Vector2.INF
 	if s.kick_kind[local_team] != 0 and input != null and ball.holder == s.controlled[local_team]:
 		kick_marker = KickRules.preview(sim, local_team, input)

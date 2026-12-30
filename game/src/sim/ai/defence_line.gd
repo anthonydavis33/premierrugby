@@ -71,6 +71,8 @@ static func try_tackle(sim: MatchSim, index: int) -> void:
 	if ball.mode != BallState.Mode.CARRIED or ball.carried_ticks < cfg.notice_ticks:
 		return
 	var p := s.players[index]
+	if p.offside:
+		return
 	var carrier := s.players[ball.holder]
 	var to_me := p.pos - carrier.pos
 	var speed := carrier.vel.length()

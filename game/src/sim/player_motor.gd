@@ -27,10 +27,13 @@ static func step(p: PlayerState, move: Vector2, wants_sprint: bool, cfg: Movemen
 
 
 ## Runs a lunge, fall or dive, which ignore the stick.
-static func step_action(p: PlayerState, cfg: MovementConfig, play: PlayConfig, dt: float) -> void:
+static func step_action(p: PlayerState, cfg: MovementConfig, play: PlayConfig,
+		penalty: PenaltyConfig, dt: float) -> void:
 	match p.action:
 		PlayerState.Action.LUNGE:
 			p.vel = Vector2.from_angle(p.facing) * play.lunge_speed
+		PlayerState.Action.BIG_HIT:
+			p.vel = Vector2.from_angle(p.facing) * penalty.big_hit_speed
 		PlayerState.Action.GROUNDING:
 			p.vel = Vector2.from_angle(p.facing) * play.dive_speed
 		_:
@@ -42,6 +45,8 @@ static func step_action(p: PlayerState, cfg: MovementConfig, play: PlayConfig, d
 	match p.action:
 		PlayerState.Action.LUNGE:
 			p.start_action(PlayerState.Action.RECOVER, play.miss_recovery_ticks)
+		PlayerState.Action.BIG_HIT:
+			p.start_action(PlayerState.Action.RECOVER, penalty.big_hit_recovery)
 		PlayerState.Action.GROUNDING:
 			p.start_action(PlayerState.Action.DOWN, play.down_ticks)
 		_:

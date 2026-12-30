@@ -1,11 +1,12 @@
 class_name ConversionRules
 extends PhaseRules
-## One press stops the aim line, a second stops the power bar. Both move by the tick, so like ruck
+## Conversions, and penalty kicks at goal. One press stops the aim line, a second stops the power bar. Both move by the tick, so like ruck
 ## beats they are judged the same however much lag there is.
 
 
-static func begin(sim: MatchSim, team: int, kicker: int) -> void:
+static func begin(sim: MatchSim, team: int, kicker: int, points: int) -> void:
 	sim.state.set_kick.begin(team, kicker, sim.state.players[kicker].pos)
+	sim.state.set_kick.points = points
 	BallRules.give(sim, kicker, false)
 	sim.enter_phase(MatchPhase.Id.CONVERSION)
 
@@ -36,10 +37,19 @@ func step(sim: MatchSim, inputs: Array[InputFrame], only_team: int) -> void:
 		return
 	var attack := MatchSim.attack_dir(kick.team)
 	if KickRules.goes_over(sim):
-		s.scores[kick.team] += sim.config.kick.conversion_points
-		RefereeRules.blow(sim, Stoppage.Call.CONVERTED, kick.team, Vector2.ZERO, Stoppage.Next.KICKOFF)
+		s.scores[kick.team] += kick.points
+		RefereeRules.blow(sim, Stoppage.Call.PENALTY_GOAL if _is_penalty(sim) else Stoppage.Call.CONVERTED, kick.team, Vector2.ZERO, Stoppage.Next.KICKOFF)
 	elif s.ball.bounces > 0 or s.ball.pos.dot(attack) > sim.config.pitch.length * 0.5 + 1.0:
-		RefereeRules.blow(sim, Stoppage.Call.MISSED, kick.team, Vector2.ZERO, Stoppage.Next.KICKOFF)
+		if _is_penalty(sim):
+			# The defenders restart from their 22.
+			var pitch := sim.config.pitch
+			RefereeRules.blow(sim, Stoppage.Call.MISSED_GOAL, 1 - kick.team, attack * (pitch.length * 0.5 - pitch.kick_line))
+		else:
+			RefereeRules.blow(sim, Stoppage.Call.MISSED, kick.team, Vector2.ZERO, Stoppage.Next.KICKOFF)
+
+
+static func _is_penalty(sim: MatchSim) -> bool:
+	return sim.state.set_kick.points == sim.config.penalty.points
 
 
 static func _take(sim: MatchSim, input: InputFrame) -> void:

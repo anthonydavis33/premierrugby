@@ -93,6 +93,7 @@ static func start(sim: MatchSim, kicker: int, launch: Launch, kind: BallState.Ki
 	ball.bounces = 1 if kind == BallState.Kick.GRUBBER else 0
 	for team in MatchState.TEAMS:
 		s.kick_kind[team] = 0
+	OffsideRules.kicked(sim, kicker)
 
 
 static func fly(ball: BallState, cfg: KickConfig, lively: bool = true) -> void:

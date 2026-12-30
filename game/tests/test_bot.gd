@@ -60,7 +60,7 @@ func test_stops_a_straight_runner() -> void:
 
 func test_two_bots_play_a_real_match() -> void:
 	var points := [0, 0]
-	for match_seed in [1, 2]:
+	for match_seed in [1, 2, 3]:
 		sim = MatchSim.new(sevens())
 		sim.begin_match()
 		_play(_bot(0, match_seed), _bot(1, match_seed + 50), 240.0)
@@ -69,11 +69,11 @@ func test_two_bots_play_a_real_match() -> void:
 	var named := {}
 	for id: int in calls:
 		named[Stoppage.Call.find_key(id)] = calls[id]
-	print("      8 minutes of AI v AI: points %s, tackles %d, calls %s" % [points, tackles, named])
-	check(calls.get(Stoppage.Call.KNOCK_ON, 0) < 20, "it does not hit every catcher at once")
+	print("      12 minutes of AI v AI: points %s, tackles %d, calls %s" % [points, tackles, named])
+	check(calls.get(Stoppage.Call.KNOCK_ON, 0) < 30, "it does not hit every catcher at once")
 	check(points[0] > 0 and points[1] > 0, "both sides score")
 	check(tackles > 10, "tackles happen")
-	check(calls.get(Stoppage.Call.FORWARD_PASS, 0) < 10, "it does not keep passing forward")
+	check(calls.get(Stoppage.Call.FORWARD_PASS, 0) < 15, "it does not keep passing forward")
 
 
 func test_offline_match_needs_no_connection() -> void:

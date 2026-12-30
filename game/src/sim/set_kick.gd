@@ -13,6 +13,8 @@ var stage: Stage = Stage.AIM
 var stage_at: int = 0
 ## Where the aim line was stopped, in radians off the middle of the posts.
 var aim: float = 0.0
+## What a kick at goal is worth.
+var points: int = 0
 
 
 func begin(kicking: int, who: int, where: Vector2) -> void:
@@ -35,3 +37,4 @@ func copy_from(o: SetKick) -> void:
 	stage = o.stage
 	stage_at = o.stage_at
 	aim = o.aim
+	points = o.points

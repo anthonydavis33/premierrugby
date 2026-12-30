@@ -3,7 +3,7 @@ extends RefCounted
 ## Packs a whole MatchState into one small packet. Positions are centimetres.
 ## The writer and reader must list the same fields in the same order.
 
-const HEADER: int = 100
+const HEADER: int = 111
 const PLAYER: int = 13
 
 
@@ -57,6 +57,7 @@ static func encode(state: MatchState, acked_seq: int) -> PackedByteArray:
 	w.put_u8(stop.team)
 	w.put_u8(stop.restart_player)
 	_put_vec(w, stop.mark)
+	w.put_8(stop.offender)
 	var ruck := state.ruck
 	w.put_u8(ruck.team)
 	_put_vec(w, ruck.mark)
@@ -76,13 +77,20 @@ static func encode(state: MatchState, acked_seq: int) -> PackedByteArray:
 	w.put_u8(kick.stage)
 	w.put_u16(mini(kick.stage_at, 65535))
 	w.put_16(roundi(kick.aim * 10000.0))
+	w.put_u8(kick.points)
+	var off := state.offside
+	w.put_u8(off.kind)
+	w.put_u8(off.team)
+	w.put_16(roundi(off.line * 100.0))
+	_put_vec(w, off.from)
+	w.put_8(off.holder)
 	for p in state.players:
 		_put_vec(w, p.pos)
 		_put_vec(w, p.vel)
 		w.put_u16(roundi(p.stamina * 65535.0))
 		w.put_u8(roundi(fposmod(p.facing, TAU) / TAU * 256.0) & 0xFF)
-		# Low bit: exhausted. The rest: action. Then its timer.
-		w.put_u8((1 if p.exhausted else 0) | (p.action << 1))
+		# Low bit: exhausted. High bit: offside. Between: action. Then its timer.
+		w.put_u8((1 if p.exhausted else 0) | (p.action << 1) | (128 if p.offside else 0))
 		w.put_u8(p.action_ticks)
 	return w.data_array
 
@@ -149,7 +157,9 @@ static func decode(data: PackedByteArray, team_size: int) -> Snapshot:
 	stop.team = r.get_u8()
 	stop.restart_player = r.get_u8()
 	stop.mark = _get_vec(r)
-	if call_id >= Stoppage.Call.size() or next >= Stoppage.Next.size() or stop.team >= MatchState.TEAMS or stop.restart_player >= count:
+	stop.offender = r.get_8()
+	if call_id >= Stoppage.Call.size() or next >= Stoppage.Next.size() or stop.team >= MatchState.TEAMS or stop.restart_player >= count \
+			or stop.offender >= count:
 		return null
 	stop.call_id = call_id as Stoppage.Call
 	stop.next = next as Stoppage.Next
@@ -174,6 +184,16 @@ static func decode(data: PackedByteArray, team_size: int) -> Snapshot:
 	var stage := r.get_u8()
 	kick.stage_at = r.get_u16()
 	kick.aim = r.get_16() / 10000.0
+	kick.points = r.get_u8()
+	var off := state.offside
+	var off_kind := r.get_u8()
+	off.team = r.get_u8()
+	off.line = r.get_16() / 100.0
+	off.from = _get_vec(r)
+	off.holder = r.get_8()
+	if off_kind >= OffsideState.Kind.size() or off.team >= MatchState.TEAMS:
+		return null
+	off.kind = off_kind as OffsideState.Kind
 	if kick.team >= MatchState.TEAMS or kick.kicker >= count or stage >= SetKick.Stage.size():
 		return null
 	kick.stage = stage as SetKick.Stage
@@ -184,9 +204,11 @@ static func decode(data: PackedByteArray, team_size: int) -> Snapshot:
 		p.facing = r.get_u8() / 256.0 * TAU
 		var flags := r.get_u8()
 		p.exhausted = (flags & 1) != 0
-		if flags >> 1 >= PlayerState.Action.size():
+		p.offside = (flags & 128) != 0
+		var action := (flags & 127) >> 1
+		if action >= PlayerState.Action.size():
 			return null
-		p.action = (flags >> 1) as PlayerState.Action
+		p.action = action as PlayerState.Action
 		p.action_ticks = r.get_u8()
 	return snap
 

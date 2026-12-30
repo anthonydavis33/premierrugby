@@ -26,6 +26,8 @@ var _wants_extra: bool = false
 var _base_wait: int = 0
 var _kick_at: int = -1
 var _kick_stage: int = -1
+var _penalty_at: int = -1
+var _creeps: bool = false
 
 
 func _init(team: int, config: BotConfig, random_seed: int = 0) -> void:
@@ -47,6 +49,9 @@ func think(sim: MatchSim) -> InputFrame:
 	if s.phase == MatchPhase.Id.KICKOFF or s.phase == MatchPhase.Id.CONVERSION:
 		return _set_kick(sim)
 	_kick_stage = -1
+	if s.phase == MatchPhase.Id.PENALTY:
+		return _penalty(sim)
+	_penalty_at = -1
 	if s.phase == MatchPhase.Id.RUCK:
 		return _ruck(sim)
 	var stick: Vector2
@@ -99,6 +104,32 @@ func _set_kick(sim: MatchSim) -> InputFrame:
 	return InputFrame.create(_held_stick, _held_button)
 
 
+func _penalty(sim: MatchSim) -> InputFrame:
+	var kick := sim.state.set_kick
+	if kick.team != _team:
+		return InputFrame.new()
+	if _penalty_at < 0:
+		_penalty_at = _rng.randi_range(25, 60)
+		_held_ticks = 0
+	if kick.ticks == _penalty_at:
+		var dir := MatchSim.attack_dir(_team)
+		if PenaltyRules.can_kick_at_goal(kick.spot, _team, sim.config) and absf(kick.spot.x) < 16.0 \
+				and _rng.randf() < _cfg.goal_chance:
+			_tap(InputFrame.DROP, Vector2.ZERO)
+		elif kick.spot.dot(dir) < 15.0 and _rng.randf() < _cfg.touch_chance:
+			# As far as it can while still reaching the nearer touchline.
+			var across := sim.config.pitch.width * 0.5 - absf(kick.spot.x) + 2.0
+			var side := 1.0 if kick.spot.x >= 0.0 else -1.0
+			var up := sqrt(maxf(0.0, sim.config.kick.punt_max ** 2 - across ** 2))
+			_tap(InputFrame.PUNT, Vector2(side * across, dir.y * up).normalized(), sim.config.kick.full_power_ticks)
+		else:
+			_tap(InputFrame.ACTION, dir)
+	if _held_ticks <= 0:
+		return InputFrame.new()
+	_held_ticks -= 1
+	return InputFrame.create(_held_stick, _held_button)
+
+
 ## Starts a kick if it has room and feels like it.
 func _maybe_kick(sim: MatchSim, me: PlayerState, dir: Vector2, threat: float) -> void:
 	if _held_ticks > 0 or threat < _cfg.kick_space or not me.is_free():
@@ -125,6 +156,7 @@ func _ruck(sim: MatchSim) -> InputFrame:
 		_plan_press(cfg)
 		_commit_at = _rng.randi_range(20, 50)
 		_wants_extra = _rng.randf() < (_cfg.quick_ball_chance if ruck.team == _team else _cfg.steal_chance)
+		_creeps = _rng.randf() < _cfg.offside_chance
 		_base_wait = cfg.release_ticks + _rng.randi_range(_cfg.base_wait_min, _cfg.base_wait_max)
 	_ruck_ticks = ruck.ticks
 
@@ -152,7 +184,10 @@ func _ruck(sim: MatchSim) -> InputFrame:
 	if _team != (ruck.team if ruck.contested() else ruck.winner):
 		var mine := s.controlled[_team]
 		var spots := DefenceLine.spots(sim, _team, s.ball.pos, Vector2.ZERO, MatchSim.attack_dir(1 - _team))
-		if spots.has(mine):
+		if _creeps:
+			var ahead := s.ruck.mark + Vector2(signf(s.players[mine].pos.x - s.ruck.mark.x) * 2.5, 0.0)
+			stick = ((ahead - s.players[mine].pos) * 0.5).limit_length(1.0)
+		elif spots.has(mine):
 			stick = ((spots[mine] - s.players[mine].pos) * 0.5).limit_length(1.0)
 	var buttons := 0
 	if _held_ticks > 0:
@@ -272,6 +307,10 @@ func _defend(sim: MatchSim) -> Vector2:
 		_last_carrier = ball.holder
 		_notice_ticks = _rng.randi_range(_cfg.notice_ticks_min, _cfg.notice_ticks_max)
 
+	# Get back onside before joining in, unless it is chancing it.
+	if me.offside and not _creeps:
+		return -MatchSim.attack_dir(_team)
+
 	# Run to where the ball is going, not where it is.
 	var time := clampf(me.pos.distance_to(ball_pos) / sim.config.movement.sprint_speed, 0.0, 1.2)
 	var moving := Vector2.ZERO if ball.mode == BallState.Mode.KICK else ball.vel
@@ -281,5 +320,6 @@ func _defend(sim: MatchSim) -> Vector2:
 		if reach.length() < _cfg.tackle_range:
 			_tackle_wait = _cfg.tackle_cooldown_ticks
 			var error := deg_to_rad(_rng.randf_range(-_cfg.tackle_error_degrees, _cfg.tackle_error_degrees))
-			_tap(InputFrame.ACTION, reach.normalized().rotated(error))
+			var ticks := sim.config.penalty.big_hit_after + 2 if _rng.randf() < _cfg.big_hit_chance else TAP_TICKS
+			_tap(InputFrame.ACTION, reach.normalized().rotated(error), ticks)
 	return to.normalized() if to.length() > 0.2 else Vector2.ZERO

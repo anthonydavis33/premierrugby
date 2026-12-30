@@ -9,15 +9,20 @@ func step(sim: MatchSim, inputs: Array[InputFrame], only_team: int) -> void:
 	for team in MatchState.TEAMS:
 		if only_team == -1 or only_team == team:
 			_buttons(sim, team, inputs[team])
+			if sim.state.stoppage.active():
+				return
 			_move_team(sim, team, inputs[team])
 	sim.resolve_bodies()
 	if sim.state.stoppage.active():
 		return
 	BallRules.move(sim)
+	OffsideRules.step(sim, only_team)
+	if sim.state.stoppage.active():
+		return
 	var in_air := sim.state.ball.mode == BallState.Mode.PASS
 	BallRules.catch_or_pick_up(sim, only_team)
 	var just_caught := in_air and sim.state.ball.mode == BallState.Mode.CARRIED
-	if not sim.authority:
+	if not sim.authority or sim.state.stoppage.active():
 		return
 	for team in MatchState.TEAMS:
 		TackleRules.check(sim, team, inputs[team].view_lag)
@@ -63,6 +68,10 @@ func _buttons(sim: MatchSim, team: int, input: InputFrame) -> void:
 			p.start_action(PlayerState.Action.GROUNDING, sim.config.play.dive_ticks)
 	elif _in_any_goal(sim, ball.pos) and (ball.mode == BallState.Mode.LOOSE or ball.mode == BallState.Mode.KICK) \
 			and ball.z < 1.0 and p.pos.distance_to(ball.pos) < sim.config.play.ground_reach:
+		if p.offside:
+			if sim.authority:
+				RefereeRules.penalise(sim, Stoppage.Call.OFFSIDE_BALL, s.controlled[team], ball.pos)
+			return
 		BallRules.give(sim, s.controlled[team], false)
 		p.start_action(PlayerState.Action.GROUNDING, sim.config.play.dive_ticks)
 	elif not pass_coming:
@@ -81,6 +90,18 @@ static func start_pass(s: MatchState, team: int, side: int) -> void:
 	s.pass_side[team] = side
 	s.pass_ticks[team] = 0
 	s.pass_released[team] = 0
+
+
+## A dive starts the moment you press. Keep holding and it becomes a big hit.
+func _maybe_big_hit(sim: MatchSim, index: int, input: InputFrame) -> void:
+	var p := sim.state.players[index]
+	var cfg := sim.config.penalty
+	if p.action != PlayerState.Action.LUNGE or not input.held(InputFrame.ACTION) \
+			or p.action_ticks != sim.config.play.lunge_ticks - cfg.big_hit_after:
+		return
+	p.start_action(PlayerState.Action.BIG_HIT, cfg.big_hit_ticks)
+	if sim.authority and sim.state.ball.mode == BallState.Mode.CARRIED:
+		sim.hit_heading[index] = sim.velocity_ago(sim.state.ball.holder, input.view_lag)
 
 
 ## Tap for short, hold for long.
@@ -109,5 +130,6 @@ func _move_team(sim: MatchSim, team: int, input: InputFrame) -> void:
 		PlayerMotor.step(p, input.move(), input.held(InputFrame.SPRINT) and not kicking, sim.config.movement, MatchSim.DT,
 				sim.config.kick.charge_speed_scale if kicking else speed)
 	else:
-		PlayerMotor.step_action(p, sim.config.movement, sim.config.play, MatchSim.DT)
+		_maybe_big_hit(sim, mine, input)
+		PlayerMotor.step_action(p, sim.config.movement, sim.config.play, sim.config.penalty, MatchSim.DT)
 	TeamAi.move(sim, team)

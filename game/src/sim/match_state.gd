@@ -14,6 +14,7 @@ var stoppage := Stoppage.new()
 ## Only meaningful in the RUCK phase.
 var ruck := RuckState.new()
 var set_kick := SetKick.new()
+var offside := OffsideState.new()
 var scores: PackedInt32Array = [0, 0]
 ## Index into players of the player each person is running.
 var controlled: PackedInt32Array = [0, 0]
@@ -49,12 +50,12 @@ func members(team: int) -> Array:
 
 
 ## The standing player on a team closest to a point, or -1.
-func nearest(team: int, point: Vector2, except: int = -1) -> int:
+func nearest(team: int, point: Vector2, except: int = -1, onside_only: bool = false) -> int:
 	var best := -1
 	var best_dist := INF
 	for i: int in members(team):
 		var dist := players[i].pos.distance_squared_to(point)
-		if i != except and players[i].on_feet() and dist < best_dist:
+		if i != except and players[i].on_feet() and not (onside_only and players[i].offside) and dist < best_dist:
 			best = i
 			best_dist = dist
 	return best
@@ -67,6 +68,7 @@ func copy_from(o: MatchState) -> void:
 	stoppage.copy_from(o.stoppage)
 	ruck.copy_from(o.ruck)
 	set_kick.copy_from(o.set_kick)
+	offside.copy_from(o.offside)
 	kick_kind = o.kick_kind.duplicate()
 	kick_ticks = o.kick_ticks.duplicate()
 	scores = o.scores.duplicate()

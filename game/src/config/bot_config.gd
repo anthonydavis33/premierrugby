@@ -30,6 +30,15 @@ extends Resource
 ## Largest timing error on each conversion press.
 @export var conversion_error_ticks: int = 8
 
+@export_group("Penalties")
+## Chance of going for a big hit instead of a safe tackle.
+@export var big_hit_chance: float = 0.3
+## Chance at each ruck of creeping up offside.
+@export var offside_chance: float = 0.2
+## Chance of kicking at goal when it is close enough and not too wide, and of kicking to touch otherwise.
+@export var goal_chance: float = 0.6
+@export var touch_chance: float = 0.5
+
 @export_group("Rucks")
 ## Largest timing error when pressing on a beat. Presses more than 4 ticks out miss it. Higher is easier.
 @export var beat_error_ticks: int = 7

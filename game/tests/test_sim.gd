@@ -130,4 +130,5 @@ func test_bodies_do_not_overlap() -> void:
 func test_which_phases_exist_so_far() -> void:
 	var sim := MatchSim.new(sevens())
 	for id: MatchPhase.Id in MatchPhase.Id.values():
-		check_eq(sim.has_phase(id), id in [MatchPhase.Id.OPEN_PLAY, MatchPhase.Id.RUCK, MatchPhase.Id.KICKOFF, MatchPhase.Id.CONVERSION], MatchPhase.Id.find_key(id))
+		check_eq(sim.has_phase(id), id in [MatchPhase.Id.OPEN_PLAY, MatchPhase.Id.RUCK, MatchPhase.Id.KICKOFF, MatchPhase.Id.CONVERSION,
+				MatchPhase.Id.PENALTY], MatchPhase.Id.find_key(id))

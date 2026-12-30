@@ -344,7 +344,7 @@ func test_conversion_is_fair_with_lag() -> void:
 		var kicker := 8
 		host.sim.state.players[kicker].pos = Vector2(0, 32)
 		await _wait(0.3)
-		ConversionRules.begin(host.sim, 1, kicker)
+		ConversionRules.begin(host.sim, 1, kicker, 2)
 		var mine := client.predicted.state
 		var kick := host.sim.state.set_kick
 		var wanted := [25, 33]
@@ -370,3 +370,33 @@ func test_conversion_is_fair_with_lag() -> void:
 		host = null
 		client = null
 		client_input.buttons = 0
+
+
+func test_penalty_choices_with_lag() -> void:
+	for button: int in [InputFrame.ACTION, InputFrame.PUNT, InputFrame.DROP]:
+		check(await _connect_pair(100.0, 0.02), "connects")
+		RefereeRules.penalise(host.sim, Stoppage.Call.HIGH_LATE, 3, Vector2(5, 25))
+		var mine := client.predicted.state
+		var s := host.sim.state
+		for i in 300:
+			await tree.physics_frame
+			if mine.phase == MatchPhase.Id.PENALTY:
+				break
+		check_eq(mine.phase, MatchPhase.Id.PENALTY, "client gets to choose")
+		check_eq(mine.stoppage.offender, 3, "and knows who did it")
+		client_input.stick = Vector2(0.9, 0.4)
+		client_input.buttons = button
+		for i in 25:
+			await tree.physics_frame
+		client_input.buttons = 0
+		for i in 4:
+			await tree.physics_frame
+		var expected := MatchPhase.Id.CONVERSION if button == InputFrame.DROP else MatchPhase.Id.OPEN_PLAY
+		check_eq(mine.phase, expected, "at once on the client")
+		if button == InputFrame.PUNT:
+			check_eq(mine.ball.mode, BallState.Mode.KICK, "kicked at once on the client")
+		for i in 12:
+			await tree.physics_frame
+		check_eq(s.phase, expected, "same on the host")
+		check_eq(s.ball.kind, mine.ball.kind, "same kick on the host")
+		check(client.last_correction < 0.5, "no jump: %.2f" % client.last_correction)

@@ -149,7 +149,8 @@ func test_tackle_brings_both_down_and_frees_the_ball() -> void:
 func test_missed_tackle_costs_time() -> void:
 	_setup(Vector2(0, 0))
 	sim.state.controlled[1] = 7
-	_step(input(NONE), input(Vector2.DOWN, InputFrame.ACTION), sim.config.play.lunge_ticks + 1)
+	_step(input(NONE), input(Vector2.DOWN, InputFrame.ACTION))
+	_step(input(NONE), input(Vector2.DOWN), sim.config.play.lunge_ticks)
 	check_eq(sim.state.players[7].action, PlayerState.Action.RECOVER, "recovering")
 
 

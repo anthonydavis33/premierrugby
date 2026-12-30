@@ -15,6 +15,10 @@ var _rules: Dictionary[MatchPhase.Id, PhaseRules] = {}
 var _history: Array[PackedVector2Array] = []
 ## Ticks until automatic switching may act again, per team. Host only.
 var switch_lock: PackedInt32Array = [0, 0]
+## Ticks an offside person has been up against the carrier, per team. Host only.
+var contact: PackedInt32Array = [0, 0]
+## Which way the carrier was going when each player's big hit began. Host only.
+var hit_heading: Dictionary[int, Vector2] = {}
 
 
 func _init(match_config: MatchConfig) -> void:
@@ -24,6 +28,7 @@ func _init(match_config: MatchConfig) -> void:
 	_rules[MatchPhase.Id.RUCK] = RuckRules.new()
 	_rules[MatchPhase.Id.KICKOFF] = KickoffRules.new()
 	_rules[MatchPhase.Id.CONVERSION] = ConversionRules.new()
+	_rules[MatchPhase.Id.PENALTY] = PenaltyRules.new()
 	place_formation()
 	enter_phase(MatchPhase.Id.OPEN_PLAY)
 
@@ -101,6 +106,12 @@ func position_ago(index: int, ticks: int) -> Vector2:
 	if ticks <= 0 or _history.is_empty():
 		return state.players[index].pos
 	return _history[maxi(0, _history.size() - ticks)][index]
+
+
+## Which way a player was running, as someone with that much lag saw it.
+func velocity_ago(index: int, ticks: int) -> Vector2:
+	ticks = clampi(ticks, 0, config.play.max_rewind_ticks - 3)
+	return (position_ago(index, ticks) - position_ago(index, ticks + 3)) / (3.0 * DT)
 
 
 func pressed(team: int, input: InputFrame, button: int) -> bool:

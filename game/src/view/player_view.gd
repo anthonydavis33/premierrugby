@@ -35,6 +35,8 @@ func _draw() -> void:
 	draw_circle(Vector2(0, 4), RADIUS, Color(0, 0, 0, 0.25))
 	if _action == PlayerState.Action.DOWN:
 		_body(Vector2(1.45, 0.7), _color.darkened(0.35))
+	elif _action == PlayerState.Action.BIG_HIT:
+		_body(Vector2(1.7, 0.85), _color.lightened(0.3))
 	elif _action == PlayerState.Action.LUNGE or _action == PlayerState.Action.GROUNDING:
 		_body(Vector2(1.5, 0.75), _color)
 	else:

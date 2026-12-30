@@ -6,14 +6,16 @@ extends PhaseRules
 ## because inputs reach the host before it simulates that tick.
 
 
-static func begin(sim: MatchSim, team: int, where: Vector2) -> void:
+static func begin(sim: MatchSim, team: int, where: Vector2, carrier: int = -1) -> void:
 	var s := sim.state
 	var limit := Vector2(sim.config.pitch.width * 0.5 - 2.0, sim.config.pitch.length * 0.5 - 1.0)
 	s.ruck.begin(team, where.clamp(-limit, limit))
+	s.ruck.carrier = carrier if carrier != -1 else s.controlled[team]
 	BallRules.drop(sim, s.ruck.mark, Vector2.ZERO)
 	for t in MatchState.TEAMS:
 		s.pass_side[t] = 0
 		_keep_staffed(sim, t)
+	OffsideRules.clear(sim)
 	sim.enter_phase(MatchPhase.Id.RUCK)
 
 
@@ -29,6 +31,9 @@ func step(sim: MatchSim, inputs: Array[InputFrame], only_team: int) -> void:
 		_move_controlled(sim, team, inputs[team])
 		TeamAi.move(sim, team)
 	sim.resolve_bodies()
+	OffsideRules.at_ruck(sim, only_team)
+	if s.stoppage.active():
+		return
 	if ruck.contested():
 		_contest(sim)
 		return
@@ -137,7 +142,7 @@ func _move_controlled(sim: MatchSim, team: int, input: InputFrame) -> void:
 	var p := s.players[s.controlled[team]]
 	if not p.is_free():
 		if p.action != PlayerState.Action.RUCK:
-			PlayerMotor.step_action(p, sim.config.movement, sim.config.play, MatchSim.DT)
+			PlayerMotor.step_action(p, sim.config.movement, sim.config.play, sim.config.penalty, MatchSim.DT)
 	elif team == (s.ruck.team if s.ruck.contested() else s.ruck.winner):
 		AttackLine.arrive(p, base_spot(sim, team, sim.config.ruck.base_depth), sim.config.movement)
 		p.facing = MatchSim.attack_dir(team).angle()
@@ -156,8 +161,11 @@ static func _contest(sim: MatchSim) -> void:
 	ruck.alone = ruck.alone + 1 if (ours == 0) != (theirs == 0) else 0
 	if not sim.authority:
 		return
-	if ruck.alone >= cfg.alone_ticks:
-		_win(sim, ruck.team if ours > 0 else 1 - ruck.team)
+	if ours == 0 and theirs > 0 and (ruck.alone >= cfg.alone_ticks or ruck.balance <= -1.0):
+		# Isolated: nobody came to help before the defenders got to the ball.
+		RefereeRules.penalise(sim, Stoppage.Call.HOLDING_ON, ruck.carrier, ruck.mark)
+	elif ruck.alone >= cfg.alone_ticks:
+		_win(sim, ruck.team)
 	elif absf(ruck.balance) >= 1.0 or ruck.ticks >= cfg.max_ticks:
 		_win(sim, ruck.team if ruck.balance >= 0.0 else 1 - ruck.team)
 
@@ -190,11 +198,13 @@ static func _play_from_base(sim: MatchSim, input: InputFrame) -> void:
 		side = 1
 	if side == 0 and input.move().length() < 0.5 and waited < cfg.auto_pickup_ticks:
 		return
+	OffsideRules.ball_out(sim, team)
 	for p in s.players:
 		if p.action == PlayerState.Action.RUCK:
 			p.start_action(PlayerState.Action.RECOVER, cfg.unbind_ticks)
 	base.start_action(PlayerState.Action.NONE, 0)
 	BallRules.give(sim, s.controlled[team], false)
+	s.offside.holder = s.ball.holder
 	sim.enter_phase(MatchPhase.Id.OPEN_PLAY)
 	if side != 0:
 		OpenPlayRules.start_pass(s, team, side)

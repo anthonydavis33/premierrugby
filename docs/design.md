@@ -74,6 +74,19 @@
   dead in goal restarts 5 m out, with the defenders' ball if the other team put it there and the attackers' ball if not.
 - **Kick chase (M5):** the kicking team comes up as a line, one player goes for the ball, and the other team gives control to
   whoever is best placed to field it. The cover defender drops back when someone shapes to kick.
+- **Offside (M6):** being offside is allowed and shows a warning. It is only a penalty if you tackle, play the ball or stay
+  pressed up against the carrier. AI players stay out of it until onside, so only the controlled player is penalised.
+- **Offside at a ruck (M6):** the line is just behind each side's last bound player. It ends when the ball is passed or
+  kicked, or carried 5 m.
+- **Offside from a kick (M6):** teammates ahead of the kicker, until the kicker or an onside teammate runs past them, or the
+  catcher passes, kicks or runs 5 m.
+- **Big hits (M6):** tap to tackle as before, keep holding for a big hit with more reach. Landed early it knocks the ball
+  loose. It is high if it lands at the very end, or if the carrier has turned more than 35 degrees since it began. The
+  host judges the turn from what a laggy tackler saw. A miss costs more than a missed tackle.
+- **Holding on (M6):** defenders are at the ruck and nobody from the ball carrier's side is. This used to be a steal.
+- **Penalties (M6):** opponents go back 10 m, never past their try line. Eight seconds to pick a tap, a kick to touch (keep
+  the ball where it goes out) or a kick at goal from up to 38 m, which works like a conversion. A miss gives the
+  defenders the ball on their 22. No advantage, cards or penalty tries in version 1.
 - **Passing (M2):** with the ball, LB passes left and RB right on screen. Tap for the nearest teammate, hold to skip one.
   A pass pressed while the ball is in the air is thrown on the catch. Control follows the ball.
 - **Forward passes (M2):** judged against the passer's own movement, as in the real law, and only if the ball also goes
@@ -92,4 +105,3 @@
   delayed reactions and aiming error. Tuning is in `game/config/bot.tres`. Teammate AI is separate and shared by both teams.
 
 ## Open questions
-- Until M6 adds offside, a person can stand on the wrong side of a ruck and tackle whoever picks the ball up.

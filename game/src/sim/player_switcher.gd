@@ -24,7 +24,8 @@ static func pick(state: MatchState, team: int, direction: Vector2, focus: Vector
 				continue
 			score = to.length() / alignment
 		else:
-			score = state.players[i].pos.distance_to(focus)
+			# Offside players are no help. Hold a direction to pick one anyway.
+			score = state.players[i].pos.distance_to(focus) + (100.0 if state.players[i].offside else 0.0)
 		if score < best_score:
 			best_score = score
 			best = i

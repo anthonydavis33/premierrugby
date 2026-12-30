@@ -2,7 +2,7 @@ class_name BallState
 extends RefCounted
 
 enum Mode { LOOSE, CARRIED, PASS, KICK }
-enum Kick { NONE, PUNT, GRUBBER, DROP, KICKOFF }
+enum Kick { NONE, PUNT, GRUBBER, DROP, KICKOFF, PENALTY }
 
 const NOBODY: int = -1
 ## carried_ticks value meaning "not a fresh catch".

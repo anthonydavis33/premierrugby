@@ -15,6 +15,8 @@ var winner: int = NOBODY
 var won_at: int = 0
 ## How long only one side has been there.
 var alone: int = 0
+## Who was tackled. Host only: the client never needs it.
+var carrier: int = 0
 ## Per team, for judging the next press and showing how the last one went.
 var last_press: PackedInt32Array = [0, 0]
 var last_good: PackedInt32Array = [0, 0]
@@ -38,5 +40,6 @@ func copy_from(o: RuckState) -> void:
 	winner = o.winner
 	won_at = o.won_at
 	alone = o.alone
+	carrier = o.carrier
 	last_press = o.last_press.duplicate()
 	last_good = o.last_good.duplicate()

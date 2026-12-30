@@ -127,6 +127,8 @@ static func catch_or_pick_up(sim: MatchSim, only_team: int) -> void:
 		var team := s.team_of(i)
 		if (only_team != -1 and team != only_team) or not s.players[i].can_handle():
 			continue
+		if s.players[i].offside and (not sim.authority or not OffsideRules.is_controlled(sim, i)):
+			continue
 		if kicked and i == ball.kicker and ball.flight_ticks < sim.config.kick.kicker_lock_ticks:
 			continue
 		var reach := play.catch_radius if kicked else play.pickup_radius
@@ -144,6 +146,9 @@ static func catch_or_pick_up(sim: MatchSim, only_team: int) -> void:
 			best = i
 			best_dist = dist
 	if best == -1:
+		return
+	if s.players[best].offside:
+		RefereeRules.penalise(sim, Stoppage.Call.OFFSIDE_BALL, best, ball.pos)
 		return
 	if ball.kind == BallState.Kick.KICKOFF and sim.authority and s.team_of(best) == ball.last_team \
 			and (ball.pos - ball.kicked_from).dot(MatchSim.attack_dir(ball.last_team)) < sim.config.kick.kickoff_must_travel:
