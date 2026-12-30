@@ -1,0 +1,55 @@
+class_name HostDriver
+extends MatchDriver
+## The authority. The only place the real match is simulated.
+
+var sim: MatchSim
+var remote_inputs: InputBuffer
+
+var _seq: int = 0
+var _previous: PackedVector2Array
+
+
+func _start() -> void:
+	sim = MatchSim.new(config)
+	remote_inputs = InputBuffer.new(net.input_buffer_target, net.input_buffer_max)
+	session.input_received.connect(_on_input)
+	_remember_positions()
+
+
+func _on_input(body: PackedByteArray) -> void:
+	remote_inputs.add(InputCodec.decode(body))
+
+
+func _physics_process(_delta: float) -> void:
+	_remember_positions()
+	_seq += 1
+	var mine := input_source.sample()
+	mine.seq = _seq
+	var theirs := remote_inputs.consume()
+	var inputs: Array[InputFrame] = [mine, theirs]
+	if local_team == 1:
+		inputs.reverse()
+	sim.step(inputs)
+	if sim.state.tick % net.snapshot_interval_ticks == 0:
+		session.send_snapshot(SnapshotCodec.encode(sim.state, remote_inputs.acked_seq))
+
+
+func _remember_positions() -> void:
+	_previous.resize(sim.state.players.size())
+	for i in _previous.size():
+		_previous[i] = sim.state.players[i].pos
+
+
+func update_frame(_delta: float, fraction: float) -> void:
+	frame.phase = sim.state.phase
+	frame.controlled = sim.state.controlled[local_team]
+	for i in sim.state.players.size():
+		var p := sim.state.players[i]
+		frame.positions[i] = _previous[i].lerp(p.pos, fraction)
+		frame.facings[i] = p.facing
+		frame.copy_status(i, p)
+
+
+func debug_text() -> String:
+	return "HOST  tick %d\nclient inputs queued %d, late %d" % [
+		sim.state.tick, remote_inputs.size(), remote_inputs.starved_ticks]

@@ -1,0 +1,125 @@
+extends TestCase
+
+
+func _frames(from: int, to: int, buttons: int = 0) -> Array[InputFrame]:
+	var out: Array[InputFrame] = []
+	for seq in range(from, to + 1):
+		var f := input(Vector2.RIGHT, buttons)
+		f.seq = seq
+		out.append(f)
+	return out
+
+
+func test_input_round_trip() -> void:
+	var sent := _frames(5, 9, InputFrame.SPRINT)
+	var got := InputCodec.decode(InputCodec.encode(sent))
+	check_eq(got.size(), 5, "count")
+	check_eq(got[0].seq, 5, "first seq")
+	check_eq(got[4].move(), sent[4].move(), "stick")
+	check(got[4].held(InputFrame.SPRINT), "button")
+
+
+func test_bad_input_packets_are_ignored() -> void:
+	check_eq(InputCodec.decode(PackedByteArray()).size(), 0, "empty")
+	check_eq(InputCodec.decode(PackedByteArray([1, 2, 3])).size(), 0, "short")
+	var data := InputCodec.encode(_frames(5, 9))
+	check_eq(InputCodec.decode(data.slice(0, -1)).size(), 0, "truncated")
+	data.encode_u8(4, 255)
+	check_eq(InputCodec.decode(data).size(), 0, "lying count")
+
+
+func test_snapshot_round_trip() -> void:
+	var sim := MatchSim.new(sevens())
+	sim.state.tick = 1234
+	sim.state.controlled = [3, 9]
+	sim.state.players[9].vel = Vector2(-9.5, 3.25)
+	sim.state.players[9].stamina = 0.4
+	sim.state.players[9].exhausted = true
+	var data := SnapshotCodec.encode(sim.state, 77)
+	check(data.size() < 250, "snapshot is %d bytes" % data.size())
+	var snap := SnapshotCodec.decode(data, 7)
+	check_eq(snap.acked_seq, 77, "ack")
+	check_eq(snap.state.tick, 1234, "tick")
+	check_eq(snap.state.controlled, sim.state.controlled, "controlled")
+	var p := snap.state.players[9]
+	check_near(p.pos.distance_to(sim.state.players[9].pos), 0.0, 0.01, "position")
+	check_near(p.vel.x, -9.5, 0.01, "velocity")
+	check_near(p.stamina, 0.4, 0.001, "stamina")
+	check_near(angle_difference(p.facing, PI * 0.5), 0.0, 0.02, "facing")
+	check(p.exhausted, "exhausted")
+	check(SnapshotCodec.decode(data.slice(0, 40), 7) == null, "truncated snapshot is rejected")
+
+
+func test_buffer_plays_inputs_in_order_and_ignores_repeats() -> void:
+	var b := InputBuffer.new(2, 8)
+	b.add(_frames(1, 3))
+	b.add(_frames(2, 4))
+	for expected in range(1, 5):
+		b.consume()
+		check_eq(b.acked_seq, expected, "ack")
+	b.add(_frames(1, 4))
+	check_eq(b.size(), 0, "old inputs are ignored")
+
+
+func test_buffer_repeats_last_input_when_late() -> void:
+	var b := InputBuffer.new(1, 8)
+	b.add(_frames(1, 1, InputFrame.SPRINT))
+	b.consume()
+	var again := b.consume()
+	check(again.held(InputFrame.SPRINT), "keeps doing the same thing")
+	check_eq(b.acked_seq, 1, "does not acknowledge what it has not seen")
+	check_eq(b.starved_ticks, 1, "counts it")
+
+
+func test_buffer_trims_but_keeps_presses() -> void:
+	var b := InputBuffer.new(1, 4)
+	var frames := _frames(1, 10)
+	frames[3].buttons = InputFrame.SWITCH
+	b.add(frames)
+	var used := b.consume()
+	check_eq(b.size(), 4, "trimmed to the limit")
+	check(used.held(InputFrame.SWITCH), "a press inside the dropped ticks still counts")
+
+
+func test_buffer_recovers_after_an_outage() -> void:
+	var b := InputBuffer.new(2, 8)
+	b.add(_frames(1, 3))
+	b.consume()
+	b.add(_frames(1000, 1003))
+	b.consume()
+	check_eq(b.acked_seq, 1000, "resumes from the new inputs")
+
+
+func test_conditioner_delays_and_drops() -> void:
+	var c := LinkConditioner.new()
+	c.seed_random(1)
+	c.round_trip_ms = 100.0
+	c.push(&"x", PackedByteArray([1]), false, 0.0)
+	check_eq(c.pop_due(&"x", 49.0).size(), 0, "not yet")
+	check_eq(c.pop_due(&"x", 50.0).size(), 1, "half the round trip")
+	c.loss = 0.5
+	for i in 1000:
+		c.push(&"x", PackedByteArray([1]), false, 100.0)
+	check_near(c.pop_due(&"x", 1000.0).size(), 500, 60, "about half survive")
+
+
+func test_conditioner_never_loses_or_reorders_reliable() -> void:
+	var c := LinkConditioner.new()
+	c.seed_random(2)
+	c.round_trip_ms = 100.0
+	c.loss = 0.5
+	for i in 100:
+		c.push(&"x", PackedByteArray([i]), true, i)
+	var got := c.pop_due(&"x", 5000.0)
+	check_eq(got.size(), 100, "all arrive")
+	for i in got.size():
+		if got[i].data[0] != i:
+			check(false, "out of order at %d" % i)
+			return
+
+
+func test_addresses() -> void:
+	check_eq(EnetBackend.parse_target(" 10.0.0.2 ", 7777), {"host": "10.0.0.2", "port": 7777}, "default port")
+	check_eq(EnetBackend.parse_target("example.com:9000", 7777), {"host": "example.com", "port": 9000}, "port")
+	for bad: String in ["", "a b", "1.2.3.4:x", "1.2.3.4:99999", ":7777"]:
+		check_eq(EnetBackend.parse_target(bad, 7777), {}, "rejects '%s'" % bad)

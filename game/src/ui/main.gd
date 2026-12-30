@@ -1,0 +1,132 @@
+class_name Main
+extends Node
+## Starts the game, swaps screens, and handles launch options and debug keys.
+##
+## Options go after "--":  --host  --join=ADDRESS  --port=N  --rtt=MS  --loss=PERCENT  --pad=N|none
+
+const CONNECT_SCREEN: PackedScene = preload("res://scenes/connect_screen.tscn")
+const MATCH_SCREEN: PackedScene = preload("res://scenes/match.tscn")
+const LATENCY_STEPS: Array[float] = [0.0, 50.0, 100.0, 150.0, 200.0]
+const LOSS_STEPS: Array[float] = [0.0, 0.02, 0.05, 0.1]
+
+@export var match_config: MatchConfig
+@export var net_config: NetConfig
+
+var match_screen: MatchScreen
+var _connect_screen: ConnectScreen
+var _input: DeviceInput
+var _port: int
+
+@onready var _session: NetSession = $NetSession
+@onready var _screen: Node = $Screen
+@onready var _overlay: DebugOverlay = $DebugOverlay
+
+
+func _ready() -> void:
+	var options := _parse_options(OS.get_cmdline_user_args())
+	_port = int(options.get("port", str(net_config.default_port)))
+	_input = DeviceInput.new(options.get("pad", ""))
+	_session.conditioner.round_trip_ms = clampf(float(options.get("rtt", "0")), 0.0, 1000.0)
+	_session.conditioner.loss = clampf(float(options.get("loss", "0")) / 100.0, 0.0, 0.5)
+	_session.waiting.connect(_on_waiting)
+	_session.match_ready.connect(_on_match_ready)
+	_session.ended.connect(_show_connect_screen)
+	_show_connect_screen("")
+
+	var problem := match_config.validate()
+	if not problem.is_empty():
+		push_error(problem)
+		_connect_screen.show_status("Config error: " + problem)
+		return
+	if options.has("host"):
+		_start_host()
+	elif options.has("join"):
+		_start_join(options["join"])
+
+
+static func _parse_options(args: PackedStringArray) -> Dictionary[String, String]:
+	var out: Dictionary[String, String] = {}
+	for arg in args:
+		var parts := arg.trim_prefix("--").split("=", true, 1)
+		out[parts[0]] = parts[1] if parts.size() > 1 else ""
+	return out
+
+
+func _start_host() -> void:
+	_connect_screen.set_busy(true)
+	_session.host(EnetBackend.new(_port), match_config.fingerprint())
+
+
+func _start_join(target: String) -> void:
+	_connect_screen.set_busy(true)
+	_session.join(EnetBackend.new(_port), match_config.fingerprint(), target)
+
+
+func _clear_screen() -> void:
+	for child in _screen.get_children():
+		child.queue_free()
+	match_screen = null
+	_connect_screen = null
+
+
+func _show_connect_screen(message: String) -> void:
+	_clear_screen()
+	_connect_screen = CONNECT_SCREEN.instantiate()
+	_screen.add_child(_connect_screen)
+	_connect_screen.host_requested.connect(_start_host)
+	_connect_screen.join_requested.connect(_start_join)
+	_connect_screen.cancel_requested.connect(_leave)
+	_connect_screen.show_status(message)
+
+
+func _leave() -> void:
+	_session.leave()
+	_show_connect_screen("")
+
+
+func _on_waiting(text: String) -> void:
+	_connect_screen.show_status(text)
+
+
+func _on_match_ready(team: int) -> void:
+	_clear_screen()
+	match_screen = MATCH_SCREEN.instantiate()
+	_screen.add_child(match_screen)
+	match_screen.setup(match_config, net_config, _session, team, _input)
+
+
+func _input_next(steps: Array[float], current: float) -> float:
+	for step in steps:
+		if step > current + 0.001:
+			return step
+	return steps[0]
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"debug_overlay"):
+		_overlay.visible = not _overlay.visible
+	elif event.is_action_pressed(&"leave_match") and match_screen != null:
+		if DisplayServer.window_is_focused():
+			_leave()
+	elif event.is_action_pressed(&"debug_latency") and _session.is_host:
+		_session.conditioner.round_trip_ms = _input_next(LATENCY_STEPS, _session.conditioner.round_trip_ms)
+	elif event.is_action_pressed(&"debug_loss") and _session.is_host:
+		_session.conditioner.loss = _input_next(LOSS_STEPS, _session.conditioner.loss)
+	elif event.is_action_pressed(&"debug_prediction") and match_screen != null:
+		var client := match_screen.driver as ClientDriver
+		if client != null:
+			client.prediction_on = not client.prediction_on
+
+
+func _process(_delta: float) -> void:
+	if not _overlay.visible:
+		return
+	var text := "%d fps   ping %d ms\n" % [Engine.get_frames_per_second(), roundi(_session.ping_ms)]
+	if _session.is_host or _session.status == NetSession.Status.IDLE:
+		text += "fake latency %d ms round trip (F2), loss %d%% (F3)\n" % [
+			roundi(_session.conditioner.round_trip_ms), roundi(_session.conditioner.loss * 100.0)]
+	else:
+		text += "fake latency and loss: set on the host\n"
+	if match_screen != null:
+		text += match_screen.driver.debug_text() + "\n"
+	_overlay.show_text(text + "F1 hides this")

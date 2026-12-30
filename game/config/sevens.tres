@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MatchConfig" format=3]
+
+[ext_resource type="Script" path="res://src/config/match_config.gd" id="1"]
+[ext_resource type="Resource" path="res://config/pitch_sevens.tres" id="2"]
+[ext_resource type="Resource" path="res://config/movement.tres" id="3"]
+[ext_resource type="Resource" path="res://config/formation_sevens.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Sevens"
+team_size = 7
+half_minutes = 7.0
+pitch = ExtResource("2")
+movement = ExtResource("3")
+formation = ExtResource("4")
