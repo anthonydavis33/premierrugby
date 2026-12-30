@@ -172,6 +172,44 @@ func test_every_pose_and_sound_exists() -> void:
 		check(ResourceLoader.exists("res://audio/%s.wav" % m.get_string(1)), m.get_string(1))
 
 
+func test_officials_follow_play_and_signal() -> void:
+	_setup()
+	var officials := Officials.new()
+	var on := Node2D.new()
+	add_node(on)
+	add_node(officials)
+	officials.setup(sim.config.pitch, on)
+	var a := PlayerPoses.Anim
+	BallRules.give(sim, 0, false)
+	for half: int in [1, 2]:
+		sim.state.half = half
+		sim.state.stoppage.ticks_left = 0
+		sim.state.players[0].pos = Vector2(10, 0)
+		_look()
+		officials.show_state(frame.on_screen(), 0.016)
+		sim.state.players[0].pos = Vector2(10, -30)
+		for i in 400:
+			_look(0.016)
+			officials.show_state(frame.on_screen(), 0.016)
+		var ball := frame.on_screen().ball_pos
+		var gap := officials.referee.pos_m.distance_to(ball)
+		check(gap > 2.0 and gap < 11.0, "referee near the ball in half %d: %.1f m" % [half, gap])
+		for judge in officials.judges:
+			check(absf(judge.pos_m.x) > 25.0 and absf(judge.pos_m.y - ball.y) < 1.5, "touch judge level, off the pitch")
+	sim.state.half = 1
+	_look()
+	officials.show_state(frame, 0.016)
+	frame.ball_pos = Vector2(25, 0)
+	RefereeRules.blow(sim, Stoppage.Call.INTO_TOUCH, 0, Vector2(25, 0), Stoppage.Next.LINEOUT)
+	frame.copy_official(sim.state)
+	officials.show_state(frame, 0.016)
+	check_eq([officials.referee.signalling(), officials.judges[0].signalling(), officials.judges[1].signalling()],
+			[a.WHISTLE, a.IDLE, a.FLAG_UP], "whistle, and the flag on that side")
+	for i in 40:
+		officials.show_state(frame, 0.016)
+	check_eq(officials.referee.signalling(), a.POINT_RIGHT, "then points towards Red's end")
+
+
 ## Two AI teams in the real match screen, with everything on.
 func test_the_whole_game_runs() -> void:
 	var before := MenuSettings.current

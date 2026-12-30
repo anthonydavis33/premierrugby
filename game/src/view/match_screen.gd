@@ -8,6 +8,7 @@ const PLAYER_VIEW: PackedScene = preload("res://scenes/player_view.tscn")
 var driver: MatchDriver
 var _views: Array[PlayerView] = []
 var _config: MatchConfig
+var _officials := Officials.new()
 
 @onready var _pitch: PitchView = $PitchView
 @onready var _players: Node2D = $Players
@@ -48,6 +49,8 @@ func setup(config: MatchConfig, net: NetConfig, session: NetSession, team: int, 
 		_players.add_child(view)
 		view.setup(i, ViewScale.TEAM_COLORS[owner_team])
 		_views.append(view)
+	add_child(_officials)
+	_officials.setup(config.pitch, _players)
 	_ground.setup(_views)
 	driver.update_frame(0.0, 1.0)
 	_camera.setup(config.pitch, driver.frame.ball_pos)
@@ -65,6 +68,7 @@ func _process(delta: float) -> void:
 	_feel.update(f, delta)
 	for i in _views.size():
 		_views[i].show_state(f, i, delta)
+	_officials.show_state(f, delta)
 	_ground.show_state(f)
 	_stamina.show_state(f, _views[f.controlled].shown_m)
 	_ball.show_state(f, delta)

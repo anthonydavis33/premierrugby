@@ -121,6 +121,8 @@
   work the same way and nothing extra is sent.
 - **Sound with two windows (M9):** only the window in use makes sound.
 - **Tips (M9):** each situation is explained the first two times it comes up. The line of buttons is always there.
+- **Officials (after M9):** a referee and two touch judges, drawn by each screen from the match state. They are not in the sim,
+  so they never block a player or the ball, nothing extra is sent, and their positions can differ slightly between screens.
 - **Snapshot size:** 326 bytes since M8, still one small packet.
 - **Passing (M2):** with the ball, LB passes left and RB right on screen. Tap for the nearest teammate, hold to skip one.
   A pass pressed while the ball is in the air is thrown on the catch. Control follows the ball.

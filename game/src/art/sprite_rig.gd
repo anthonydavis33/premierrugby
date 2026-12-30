@@ -19,7 +19,7 @@ const LIGHT := Vector3(-0.47, 0.68, 0.56)
 const CREASE: float = 3.2
 
 ## Parts the game recolours. See team_sprite.gdshader.
-enum Part { SHIRT, SKIN, HAIR, SHORTS, BOOT, EYE, BALL }
+enum Part { SHIRT, SKIN, HAIR, SHORTS, BOOT, EYE, BALL, FLAG, POLE }
 
 var _color: PackedColorArray
 var _tone: PackedInt32Array
@@ -113,6 +113,10 @@ static func _paint(part: Part, tone: int) -> Color:
 			return [Color("f2f0e6"), Color("cfcdd3"), Color("9a97a8")][tone]
 		Part.BOOT:
 			return [Color("4a4557"), Color("35303f"), Color("28232f")][tone]
+		Part.FLAG:
+			return [Color("ff9a3d"), Color("ee7a22"), Color("b85514")][tone]
+		Part.POLE:
+			return [Color("f4f1e4"), Color("d5d2c8"), Color("a5a29c")][tone]
 		Part.BALL:
 			return [Color("fbe9c2"), Color("dcb984"), Color("a87c50")][tone]
 	return OUTLINE

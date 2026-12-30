@@ -4,12 +4,15 @@ extends RefCounted
 ## To add one: add it to LENGTHS and give it a pose in draw(), then run tools\make_art.ps1.
 
 enum Anim { IDLE, RUN, SPRINT, IDLE_BALL, RUN_BALL, SPRINT_BALL, PASS_LEFT, PASS_RIGHT, CATCH, HOLD, THROW, KICK,
-		DIVE, HIT, SCORE, DOWN, KNEEL, BIND, JUMP, CHEER }
+		DIVE, HIT, SCORE, DOWN, KNEEL, BIND, JUMP, CHEER,
+		WHISTLE, ARM_UP, POINT_LEFT, POINT_RIGHT, FLAG_IDLE, FLAG_RUN, FLAG_UP }
 
 const LENGTHS: Dictionary[Anim, int] = {
 	Anim.IDLE: 2, Anim.RUN: 8, Anim.SPRINT: 8, Anim.IDLE_BALL: 2, Anim.RUN_BALL: 8, Anim.SPRINT_BALL: 8,
 	Anim.PASS_LEFT: 2, Anim.PASS_RIGHT: 2, Anim.CATCH: 1, Anim.HOLD: 1, Anim.THROW: 1, Anim.KICK: 3,
 	Anim.DIVE: 2, Anim.HIT: 2, Anim.SCORE: 2, Anim.DOWN: 2, Anim.KNEEL: 2, Anim.BIND: 2, Anim.JUMP: 1, Anim.CHEER: 2,
+	# Officials only.
+	Anim.WHISTLE: 1, Anim.ARM_UP: 1, Anim.POINT_LEFT: 1, Anim.POINT_RIGHT: 1, Anim.FLAG_IDLE: 2, Anim.FLAG_RUN: 8, Anim.FLAG_UP: 1,
 }
 ## Drawn higher in the frame. See SpriteRig.LOW_SHIFT.
 const LOW: Array[Anim] = [Anim.DIVE, Anim.SCORE, Anim.DOWN]
@@ -83,6 +86,33 @@ static func draw(rig: SpriteRig, anim: Anim, n: int) -> void:
 			_upright(rig, 0.4, 0, [Vector3(-1.5, -2.0, 1.0), Vector3(-0.5, 2.0, 0)], _pair(2.0, 3.0, 24.0))
 		Anim.CHEER:
 			_upright(rig, 0.0, n * 1.2, _pair(0, 3.0, n * 1.2), _pair(1.0, 7.6, 20.5 + n * 1.5))
+
+		Anim.WHISTLE:
+			_upright(rig, 0.3, 0, _pair(0.0, 3.0, 0.0), [Vector3(1.6, -7.6, 9.0), Vector3(5.4, 1.2, 18.6)])
+		Anim.ARM_UP:
+			_upright(rig, 0.0, 0, _pair(0.0, 3.0, 0.0), [Vector3(1.6, -7.6, 9.0), Vector3(0.6, 6.6, 24.0)])
+		Anim.POINT_LEFT:
+			_upright(rig, 0.0, 0, _pair(0.0, 3.0, 0.0), [Vector3(1.0, -11.0, 20.0), Vector3(1.6, 7.6, 9.0)])
+		Anim.POINT_RIGHT:
+			_upright(rig, 0.0, 0, _pair(0.0, 3.0, 0.0), [Vector3(1.6, -7.6, 9.0), Vector3(1.0, 11.0, 20.0)])
+		Anim.FLAG_IDLE:
+			_upright(rig, 0.3, -0.5 * n, _pair(0.0, 3.0, 0.0), _pair(1.6, 7.6, 9.0))
+			_flag(rig, Vector3(1.6, 7.6, 9.0), Vector3(0.7, 0.1, -0.5))
+		Anim.FLAG_RUN:
+			_run(rig, TAU * n / 8.0, 2.2, 5.0, 4.5, false)
+			_flag(rig, Vector3(4.2 - sin(TAU * n / 8.0 + PI) * 3.5, 6.4, 11.0), Vector3(0.5, 0.0, -0.6))
+		Anim.FLAG_UP:
+			_upright(rig, 0.0, 0, _pair(0.0, 3.0, 0.0), [Vector3(1.6, -7.6, 9.0), Vector3(1.0, 7.0, 18.0)])
+			_flag(rig, Vector3(1.0, 7.0, 18.0), Vector3(0, 0.1, 1.0))
+
+
+## A short pole with a square of cloth at the far end.
+static func _flag(rig: SpriteRig, hand: Vector3, way: Vector3) -> void:
+	way = way.normalized()
+	rig.limb(hand, hand + way * 5.5, 0.8, 0.8, SpriteRig.Part.POLE)
+	for n in 4:
+		var at := hand + way * (2.5 + n)
+		rig.limb(at + Vector3(0, 0.8, 0), at + Vector3(0, 3.0, 0), 0.9, 0.9, SpriteRig.Part.FLAG)
 
 
 static func _pair(forward: float, out: float, up: float) -> Array[Vector3]:
