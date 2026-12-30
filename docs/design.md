@@ -49,6 +49,8 @@
 - **Lag and tackles (M2):** the host judges a laggy tackler by what they saw, up to 0.4 seconds back and 3 m extra.
 - **No Godot physics:** correcting a prediction means replaying several ticks in one frame, so movement is our own code.
 - **No MultiplayerSynchronizer:** prediction needs the tick, input acknowledgement and full state in one packet.
+- **AI opponent:** for playing alone. It stands in for a person and presses the same buttons through the same rules, with
+  delayed reactions and aiming error. Tuning is in `game/config/bot.tres`. Teammate AI is separate and shared by both teams.
 
 ## Open questions
 - The host has no lag, which matters for the timing contests in rucks (M4) and set pieces (M7).

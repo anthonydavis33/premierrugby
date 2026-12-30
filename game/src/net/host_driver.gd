@@ -4,6 +4,8 @@ extends MatchDriver
 
 var sim: MatchSim
 var remote_inputs: InputBuffer
+## Teams run by the AI instead of a person.
+var bots: Dictionary[int, BotPlayer] = {}
 
 ## Tests turn this off to skip the opening whistle.
 var auto_start: bool = true
@@ -35,10 +37,14 @@ func _on_input(body: PackedByteArray) -> void:
 func _physics_process(_delta: float) -> void:
 	_remember_positions()
 	_seq += 1
-	var mine := input_source.sample()
+	var mine := bots[local_team].think(sim) if bots.has(local_team) else input_source.sample()
 	mine.seq = _seq
-	var theirs := remote_inputs.consume()
-	theirs.view_lag = _client_lag
+	var theirs: InputFrame
+	if bots.has(1 - local_team):
+		theirs = bots[1 - local_team].think(sim)
+	else:
+		theirs = remote_inputs.consume()
+		theirs.view_lag = _client_lag
 	var inputs: Array[InputFrame] = [mine, theirs]
 	if local_team == 1:
 		inputs.reverse()

@@ -45,6 +45,13 @@ func host(backend: ConnectionBackend, config_hash: int) -> void:
 	backend.host()
 
 
+## A match with nobody else in it. This machine is the host and nothing is sent.
+func start_offline() -> void:
+	_teardown()
+	is_host = true
+	_become_active(HOST_TEAM)
+
+
 func join(backend: ConnectionBackend, config_hash: int, target: String) -> void:
 	_open(backend, config_hash, false)
 	backend.join(target)

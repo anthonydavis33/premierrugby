@@ -8,6 +8,20 @@ Status: milestone 2, ball in hand. The plan and design decisions are in [docs/de
 
 The scripts look for Godot in the `GODOT` environment variable, then `PATH`, then `Documents\Godot_v4.7*`.
 
+On your own against the AI, choose "Play against the AI" in the menu, or:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\play_ai.ps1
+```
+
+To feel the laggy side on your own, let the AI run the host window and play the client (Blue):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\run_two.ps1 -Rtt 100 -Loss 2 -AiHost
+```
+
+The AI's reactions, tackling error and passing are tuned in `game/config/bot.tres`.
+
 Two windows on one machine, with 100 ms of fake latency:
 
 ```powershell
@@ -21,7 +35,7 @@ In the editor, open `game/project.godot` and press F5. Debug > Customize Run Ins
 Between two machines on a network, one person hosts and the other enters the host's address. The host must allow Godot
 through the Windows firewall (UDP port 7777).
 
-Launch options go after `--`: `--host`, `--join=ADDRESS`, `--port=N`, `--rtt=MS`, `--loss=PERCENT`, `--pad=N` or `--pad=none`.
+Launch options go after `--`: `--solo`, `--bot` (the AI plays for the host), `--host`, `--join=ADDRESS`, `--port=N`, `--rtt=MS`, `--loss=PERCENT`, `--pad=N` or `--pad=none`.
 
 ## Controls
 

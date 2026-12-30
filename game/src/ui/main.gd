@@ -2,7 +2,7 @@ class_name Main
 extends Node
 ## Starts the game, swaps screens, and handles launch options and debug keys.
 ##
-## Options go after "--":  --host  --join=ADDRESS  --port=N  --rtt=MS  --loss=PERCENT  --pad=N|none
+## Options go after "--":  --solo  --bot  --host  --join=ADDRESS  --port=N  --rtt=MS  --loss=PERCENT  --pad=N|none
 
 const CONNECT_SCREEN: PackedScene = preload("res://scenes/connect_screen.tscn")
 const MATCH_SCREEN: PackedScene = preload("res://scenes/match.tscn")
@@ -11,11 +11,15 @@ const LOSS_STEPS: Array[float] = [0.0, 0.02, 0.05, 0.1]
 
 @export var match_config: MatchConfig
 @export var net_config: NetConfig
+@export var bot_config: BotConfig
 
 var match_screen: MatchScreen
 var _connect_screen: ConnectScreen
 var _input: DeviceInput
 var _port: int
+## --bot: the AI plays for this window. Only works on the host.
+var _bot_plays_here: bool = false
+var _solo: bool = false
 
 @onready var _session: NetSession = $NetSession
 @onready var _screen: Node = $Screen
@@ -25,6 +29,7 @@ var _port: int
 func _ready() -> void:
 	var options := _parse_options(OS.get_cmdline_user_args())
 	_port = int(options.get("port", str(net_config.default_port)))
+	_bot_plays_here = options.has("bot")
 	_input = DeviceInput.new(options.get("pad", ""))
 	_session.conditioner.round_trip_ms = clampf(float(options.get("rtt", "0")), 0.0, 1000.0)
 	_session.conditioner.loss = clampf(float(options.get("loss", "0")) / 100.0, 0.0, 0.5)
@@ -38,7 +43,9 @@ func _ready() -> void:
 		push_error(problem)
 		_connect_screen.show_status("Config error: " + problem)
 		return
-	if options.has("host"):
+	if options.has("solo"):
+		_start_solo()
+	elif options.has("host"):
 		_start_host()
 	elif options.has("join"):
 		_start_join(options["join"])
@@ -52,12 +59,19 @@ static func _parse_options(args: PackedStringArray) -> Dictionary[String, String
 	return out
 
 
+func _start_solo() -> void:
+	_solo = true
+	_session.start_offline()
+
+
 func _start_host() -> void:
+	_solo = false
 	_connect_screen.set_busy(true)
 	_session.host(EnetBackend.new(_port), match_config.fingerprint())
 
 
 func _start_join(target: String) -> void:
+	_solo = false
 	_connect_screen.set_busy(true)
 	_session.join(EnetBackend.new(_port), match_config.fingerprint(), target)
 
@@ -73,6 +87,7 @@ func _show_connect_screen(message: String) -> void:
 	_clear_screen()
 	_connect_screen = CONNECT_SCREEN.instantiate()
 	_screen.add_child(_connect_screen)
+	_connect_screen.solo_requested.connect(_start_solo)
 	_connect_screen.host_requested.connect(_start_host)
 	_connect_screen.join_requested.connect(_start_join)
 	_connect_screen.cancel_requested.connect(_leave)
@@ -93,6 +108,11 @@ func _on_match_ready(team: int) -> void:
 	match_screen = MATCH_SCREEN.instantiate()
 	_screen.add_child(match_screen)
 	match_screen.setup(match_config, net_config, _session, team, _input)
+	var host := match_screen.driver as HostDriver
+	if host != null and _solo:
+		host.bots[1 - team] = BotPlayer.new(1 - team, bot_config)
+	if host != null and _bot_plays_here:
+		host.bots[team] = BotPlayer.new(team, bot_config)
 
 
 func _input_next(steps: Array[float], current: float) -> float:

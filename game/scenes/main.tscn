@@ -5,11 +5,13 @@
 [ext_resource type="PackedScene" path="res://scenes/debug_overlay.tscn" id="3"]
 [ext_resource type="Resource" path="res://config/sevens.tres" id="4"]
 [ext_resource type="Resource" path="res://config/net.tres" id="5"]
+[ext_resource type="Resource" path="res://config/bot.tres" id="6"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1")
 match_config = ExtResource("4")
 net_config = ExtResource("5")
+bot_config = ExtResource("6")
 
 [node name="NetSession" type="Node" parent="."]
 script = ExtResource("2")
