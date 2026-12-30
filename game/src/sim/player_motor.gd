@@ -3,7 +3,8 @@ extends RefCounted
 ## Moves one player for one tick. Used by the host and by client prediction.
 
 
-static func step(p: PlayerState, move: Vector2, wants_sprint: bool, cfg: MovementConfig, dt: float) -> void:
+static func step(p: PlayerState, move: Vector2, wants_sprint: bool, cfg: MovementConfig, dt: float,
+		speed_scale: float = 1.0) -> void:
 	var moving := move.length_squared() > 0.01
 	if p.exhausted and p.stamina >= cfg.recover_threshold:
 		p.exhausted = false
@@ -19,7 +20,29 @@ static func step(p: PlayerState, move: Vector2, wants_sprint: bool, cfg: Movemen
 
 	var target := Vector2.ZERO
 	if moving:
-		target = move * (cfg.sprint_speed if sprinting else cfg.jog_speed)
+		target = move * (cfg.sprint_speed if sprinting else cfg.jog_speed) * speed_scale
 		p.facing = move.angle()
 	p.vel = p.vel.move_toward(target, (cfg.acceleration if moving else cfg.deceleration) * dt)
 	p.pos += p.vel * dt
+
+
+## Runs a lunge, fall or dive, which ignore the stick.
+static func step_action(p: PlayerState, cfg: MovementConfig, play: PlayConfig, dt: float) -> void:
+	match p.action:
+		PlayerState.Action.LUNGE:
+			p.vel = Vector2.from_angle(p.facing) * play.lunge_speed
+		PlayerState.Action.GROUNDING:
+			p.vel = Vector2.from_angle(p.facing) * play.dive_speed
+		_:
+			p.vel = p.vel.move_toward(Vector2.ZERO, cfg.deceleration * dt)
+	p.pos += p.vel * dt
+	p.action_ticks -= 1
+	if p.action_ticks > 0:
+		return
+	match p.action:
+		PlayerState.Action.LUNGE:
+			p.start_action(PlayerState.Action.RECOVER, play.miss_recovery_ticks)
+		PlayerState.Action.GROUNDING:
+			p.start_action(PlayerState.Action.DOWN, play.down_ticks)
+		_:
+			p.start_action(PlayerState.Action.NONE, 0)

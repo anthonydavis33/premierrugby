@@ -5,19 +5,31 @@ extends MatchDriver
 var sim: MatchSim
 var remote_inputs: InputBuffer
 
+## Tests turn this off to skip the opening whistle.
+var auto_start: bool = true
+
 var _seq: int = 0
 var _previous: PackedVector2Array
+var _previous_ball: Vector2
+var _client_lag: int = 0
 
 
 func _start() -> void:
 	sim = MatchSim.new(config)
+	if auto_start:
+		sim.begin_match()
 	remote_inputs = InputBuffer.new(net.input_buffer_target, net.input_buffer_max)
 	session.input_received.connect(_on_input)
 	_remember_positions()
 
 
 func _on_input(body: PackedByteArray) -> void:
-	remote_inputs.add(InputCodec.decode(body))
+	var frames := InputCodec.decode(body)
+	if frames.is_empty():
+		return
+	remote_inputs.add(frames)
+	# How old the client's picture of our team is. The sim limits how much it believes this.
+	_client_lag = clampi(sim.state.tick - InputCodec.view_tick_of(body), 0, 255) + net.input_buffer_target
 
 
 func _physics_process(_delta: float) -> void:
@@ -26,6 +38,7 @@ func _physics_process(_delta: float) -> void:
 	var mine := input_source.sample()
 	mine.seq = _seq
 	var theirs := remote_inputs.consume()
+	theirs.view_lag = _client_lag
 	var inputs: Array[InputFrame] = [mine, theirs]
 	if local_team == 1:
 		inputs.reverse()
@@ -36,18 +49,23 @@ func _physics_process(_delta: float) -> void:
 
 func _remember_positions() -> void:
 	_previous.resize(sim.state.players.size())
+	_previous_ball = sim.state.ball.pos
 	for i in _previous.size():
 		_previous[i] = sim.state.players[i].pos
 
 
 func update_frame(_delta: float, fraction: float) -> void:
-	frame.phase = sim.state.phase
+	frame.copy_official(sim.state)
 	frame.controlled = sim.state.controlled[local_team]
 	for i in sim.state.players.size():
 		var p := sim.state.players[i]
 		frame.positions[i] = _previous[i].lerp(p.pos, fraction)
 		frame.facings[i] = p.facing
 		frame.copy_status(i, p)
+	var ball := sim.state.ball
+	frame.ball_holder = ball.holder
+	frame.ball_height = ball.height()
+	frame.ball_pos = frame.ball_spot(ball, _previous_ball.lerp(ball.pos, fraction))
 
 
 func debug_text() -> String:

@@ -76,26 +76,26 @@ func test_only_the_controlled_player_moves() -> void:
 
 func test_switch_goes_in_the_held_direction() -> void:
 	var sim := MatchSim.new(sevens())
-	_step(sim, input(Vector2.RIGHT, InputFrame.SWITCH), input(Vector2.ZERO), 1)
+	_step(sim, input(Vector2.RIGHT, InputFrame.LEFT), input(Vector2.ZERO), 1)
 	check_eq(sim.state.controlled[0], 1, "next player to the right")
 
 
 func test_holding_switch_only_switches_once() -> void:
 	var sim := MatchSim.new(sevens())
-	_step(sim, input(Vector2.RIGHT, InputFrame.SWITCH), input(Vector2.ZERO), 10)
+	_step(sim, input(Vector2.RIGHT, InputFrame.LEFT), input(Vector2.ZERO), 10)
 	check_eq(sim.state.controlled[0], 1, "one switch per press")
 
 
 func test_switch_with_nobody_there_does_nothing() -> void:
 	var sim := MatchSim.new(sevens())
-	_step(sim, input(Vector2.LEFT, InputFrame.SWITCH), input(Vector2.ZERO), 1)
+	_step(sim, input(Vector2.LEFT, InputFrame.LEFT), input(Vector2.ZERO), 1)
 	check_eq(sim.state.controlled[0], 0, "no teammate to the left")
 
 
 func test_switch_without_direction_picks_nearest() -> void:
 	var sim := MatchSim.new(sevens())
-	_step(sim, input(Vector2.ZERO, InputFrame.SWITCH), input(Vector2.ZERO), 1)
-	check_eq(sim.state.controlled[0], 1, "nearest")
+	_step(sim, input(Vector2.ZERO, InputFrame.LEFT), input(Vector2.ZERO), 1)
+	check_eq(sim.state.controlled[0], 2, "nearest the ball, which is at the centre spot")
 
 
 func test_switch_never_leaves_the_team() -> void:
@@ -104,7 +104,7 @@ func test_switch_never_leaves_the_team() -> void:
 	rng.seed = 7
 	for i in 400:
 		var stick := Vector2.from_angle(rng.randf() * TAU)
-		var press := InputFrame.SWITCH if i % 2 == 0 else 0
+		var press := InputFrame.LEFT if i % 2 == 0 else 0
 		_step(sim, input(stick, press), input(-stick, press), 1)
 		if sim.state.team_of(sim.state.controlled[0]) != 0 or sim.state.team_of(sim.state.controlled[1]) != 1:
 			check(false, "controlled a player on the other team")

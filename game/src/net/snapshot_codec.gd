@@ -1,10 +1,10 @@
 class_name SnapshotCodec
 extends RefCounted
 ## Packs a whole MatchState into one small packet. Positions are centimetres.
+## The writer and reader must list the same fields in the same order.
 
-const HEADER: int = 13
-const PLAYER: int = 12
-const FLAG_EXHAUSTED: int = 1
+const HEADER: int = 49
+const PLAYER: int = 13
 
 
 class Snapshot:
@@ -12,53 +12,121 @@ class Snapshot:
 	var acked_seq: int
 
 
+static func packet_size(player_count: int) -> int:
+	return HEADER + player_count * PLAYER
+
+
 static func encode(state: MatchState, acked_seq: int) -> PackedByteArray:
-	var out := PackedByteArray()
-	out.resize(HEADER + state.players.size() * PLAYER)
-	out.encode_u32(0, state.tick)
-	out.encode_u32(4, acked_seq)
-	out.encode_u8(8, state.phase)
+	var w := StreamPeerBuffer.new()
+	w.put_u32(state.tick)
+	w.put_u32(acked_seq)
+	w.put_u8(state.phase)
 	for team in MatchState.TEAMS:
-		out.encode_u8(9 + team * 2, state.controlled[team])
-		out.encode_u8(10 + team * 2, state.prev_buttons[team])
-	var at := HEADER
+		w.put_u8(state.controlled[team])
+		w.put_u8(state.prev_buttons[team])
+		w.put_u8(state.scores[team])
+		w.put_8(state.pass_side[team])
+		w.put_u8(state.pass_ticks[team])
+		w.put_u8(state.pass_released[team])
+	var ball := state.ball
+	w.put_u8(ball.mode)
+	_put_vec(w, ball.pos)
+	_put_vec(w, ball.vel)
+	_put_vec(w, ball.target)
+	w.put_8(ball.holder)
+	w.put_8(ball.receiver)
+	w.put_8(ball.last_team)
+	w.put_u8(ball.carried_ticks)
+	w.put_u8(ball.flight_ticks)
+	w.put_u8(ball.flight_total)
+	var stop := state.stoppage
+	w.put_u8(stop.call_id)
+	w.put_u8(stop.ticks_left)
+	w.put_u8(stop.ticks_total)
+	w.put_u8(stop.team)
+	w.put_u8(stop.restart_player)
+	_put_vec(w, stop.mark)
 	for p in state.players:
-		out.encode_s16(at, roundi(p.pos.x * 100.0))
-		out.encode_s16(at + 2, roundi(p.pos.y * 100.0))
-		out.encode_s16(at + 4, roundi(p.vel.x * 100.0))
-		out.encode_s16(at + 6, roundi(p.vel.y * 100.0))
-		out.encode_u16(at + 8, roundi(p.stamina * 65535.0))
-		out.encode_u8(at + 10, roundi(fposmod(p.facing, TAU) / TAU * 256.0) & 0xFF)
-		out.encode_u8(at + 11, FLAG_EXHAUSTED if p.exhausted else 0)
-		at += PLAYER
-	return out
+		_put_vec(w, p.pos)
+		_put_vec(w, p.vel)
+		w.put_u16(roundi(p.stamina * 65535.0))
+		w.put_u8(roundi(fposmod(p.facing, TAU) / TAU * 256.0) & 0xFF)
+		# Low bit: exhausted. The rest: action. Then its timer.
+		w.put_u8((1 if p.exhausted else 0) | (p.action << 1))
+		w.put_u8(p.action_ticks)
+	return w.data_array
 
 
 ## Returns null if the packet is malformed.
 static func decode(data: PackedByteArray, team_size: int) -> Snapshot:
 	var state := MatchState.new(team_size)
-	if data.size() != HEADER + state.players.size() * PLAYER:
+	var count := state.players.size()
+	if data.size() != packet_size(count):
 		return null
+	var r := StreamPeerBuffer.new()
+	r.data_array = data
 	var snap := Snapshot.new()
 	snap.state = state
-	state.tick = data.decode_u32(0)
-	snap.acked_seq = data.decode_u32(4)
-	var phase := data.decode_u8(8)
+	state.tick = r.get_u32()
+	snap.acked_seq = r.get_u32()
+	var phase := r.get_u8()
 	if phase >= MatchPhase.Id.size():
 		return null
 	state.phase = phase as MatchPhase.Id
 	for team in MatchState.TEAMS:
-		var index := data.decode_u8(9 + team * 2)
-		if index >= state.players.size() or state.team_of(index) != team:
+		var index := r.get_u8()
+		if index >= count or state.team_of(index) != team:
 			return null
 		state.controlled[team] = index
-		state.prev_buttons[team] = data.decode_u8(10 + team * 2)
-	var at := HEADER
+		state.prev_buttons[team] = r.get_u8()
+		state.scores[team] = r.get_u8()
+		state.pass_side[team] = r.get_8()
+		state.pass_ticks[team] = r.get_u8()
+		state.pass_released[team] = r.get_u8()
+	var ball := state.ball
+	var mode := r.get_u8()
+	ball.pos = _get_vec(r)
+	ball.vel = _get_vec(r)
+	ball.target = _get_vec(r)
+	ball.holder = r.get_8()
+	ball.receiver = r.get_8()
+	ball.last_team = r.get_8()
+	ball.carried_ticks = r.get_u8()
+	ball.flight_ticks = r.get_u8()
+	ball.flight_total = maxi(1, r.get_u8())
+	if mode >= BallState.Mode.size() or ball.holder >= count or ball.receiver >= count \
+			or ball.last_team >= MatchState.TEAMS or (mode == BallState.Mode.CARRIED and ball.holder < 0):
+		return null
+	ball.mode = mode as BallState.Mode
+	var stop := state.stoppage
+	var call_id := r.get_u8()
+	stop.ticks_left = r.get_u8()
+	stop.ticks_total = maxi(1, r.get_u8())
+	stop.team = r.get_u8()
+	stop.restart_player = r.get_u8()
+	stop.mark = _get_vec(r)
+	if call_id >= Stoppage.Call.size() or stop.team >= MatchState.TEAMS or stop.restart_player >= count:
+		return null
+	stop.call_id = call_id as Stoppage.Call
 	for p in state.players:
-		p.pos = Vector2(data.decode_s16(at), data.decode_s16(at + 2)) / 100.0
-		p.vel = Vector2(data.decode_s16(at + 4), data.decode_s16(at + 6)) / 100.0
-		p.stamina = data.decode_u16(at + 8) / 65535.0
-		p.facing = data.decode_u8(at + 10) / 256.0 * TAU
-		p.exhausted = (data.decode_u8(at + 11) & FLAG_EXHAUSTED) != 0
-		at += PLAYER
+		p.pos = _get_vec(r)
+		p.vel = _get_vec(r)
+		p.stamina = r.get_u16() / 65535.0
+		p.facing = r.get_u8() / 256.0 * TAU
+		var flags := r.get_u8()
+		p.exhausted = (flags & 1) != 0
+		if flags >> 1 >= PlayerState.Action.size():
+			return null
+		p.action = (flags >> 1) as PlayerState.Action
+		p.action_ticks = r.get_u8()
 	return snap
+
+
+static func _put_vec(w: StreamPeerBuffer, v: Vector2) -> void:
+	w.put_16(clampi(roundi(v.x * 100.0), -32768, 32767))
+	w.put_16(clampi(roundi(v.y * 100.0), -32768, 32767))
+
+
+static func _get_vec(r: StreamPeerBuffer) -> Vector2:
+	var x := r.get_16()
+	return Vector2(x, r.get_16()) / 100.0

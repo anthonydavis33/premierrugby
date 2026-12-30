@@ -8,10 +8,11 @@ extends Resource
 @export var pitch: PitchConfig
 @export var movement: MovementConfig
 @export var formation: FormationConfig
+@export var play: PlayConfig
 
 
 func validate() -> String:
-	if pitch == null or movement == null or formation == null:
+	if pitch == null or movement == null or formation == null or play == null:
 		return "match config is missing a sub-resource"
 	if formation.spots.size() != team_size or formation.roles.size() != team_size:
 		return "formation has %d spots and %d roles for a team of %d" % [

@@ -7,8 +7,12 @@ const DT: float = 1.0 / TICK_RATE
 
 var config: MatchConfig
 var state: MatchState
+## Only the host decides tackles, referee calls and scores. A predicting client sets this to false.
+var authority: bool = true
 ## Only phases listed here can be entered. Each milestone adds more.
 var _rules: Dictionary[MatchPhase.Id, PhaseRules] = {}
+## Recent player positions, newest last. Host only, for judging laggy tackles.
+var _history: Array[PackedVector2Array] = []
 
 
 func _init(match_config: MatchConfig) -> void:
@@ -32,6 +36,11 @@ func has_phase(phase: MatchPhase.Id) -> bool:
 	return _rules.has(phase)
 
 
+## Until kickoffs exist, team 0 starts with the ball at halfway.
+func begin_match() -> void:
+	RefereeRules.blow(self, Stoppage.Call.START, 0, Vector2.ZERO)
+
+
 ## Team 0 attacks up the screen, team 1 attacks down.
 static func attack_dir(team: int) -> Vector2:
 	return Vector2.UP if team == 0 else Vector2.DOWN
@@ -50,6 +59,8 @@ func place_formation() -> void:
 func step(inputs: Array[InputFrame]) -> void:
 	_rules[state.phase].step(self, inputs, -1)
 	_finish_tick(inputs, -1)
+	if authority:
+		_remember()
 
 
 ## Client prediction: advances only one team. The other team stays where the last snapshot put it.
@@ -66,32 +77,39 @@ func _finish_tick(inputs: Array[InputFrame], only_team: int) -> void:
 	state.tick += 1
 
 
+func _remember() -> void:
+	var positions := PackedVector2Array()
+	for p in state.players:
+		positions.append(p.pos)
+	_history.append(positions)
+	if _history.size() > config.play.max_rewind_ticks + 1:
+		_history.pop_front()
+
+
+## Called mid-tick, when the newest stored entry is one tick old.
+func position_ago(index: int, ticks: int) -> Vector2:
+	if ticks <= 0 or _history.is_empty():
+		return state.players[index].pos
+	return _history[maxi(0, _history.size() - ticks)][index]
+
+
 func pressed(team: int, input: InputFrame, button: int) -> bool:
 	return input.held(button) and (state.prev_buttons[team] & button) == 0
 
 
-func step_team_movement(team: int, input: InputFrame) -> void:
-	if pressed(team, input, InputFrame.SWITCH):
-		var focus := state.players[state.controlled[team]].pos
-		state.controlled[team] = PlayerSwitcher.pick(state, team, input.move(), focus, config.movement)
-	var first := state.first_of(team)
-	for i in range(first, first + state.team_size):
-		var mine := i == state.controlled[team]
-		PlayerMotor.step(state.players[i], input.move() if mine else Vector2.ZERO,
-				mine and input.held(InputFrame.SPRINT), config.movement, DT)
-
-
-## Pushes overlapping players apart and keeps everyone on the grass.
+## Pushes overlapping players apart and keeps everyone on the grass. Players on the ground do not block.
 func resolve_bodies() -> void:
 	var min_dist := config.movement.body_radius * 2.0
 	var count := state.players.size()
 	for a in count:
 		var pa := state.players[a]
+		if pa.action == PlayerState.Action.DOWN:
+			continue
 		for b in range(a + 1, count):
 			var pb := state.players[b]
 			var diff := pb.pos - pa.pos
 			var dist_sq := diff.length_squared()
-			if dist_sq >= min_dist * min_dist:
+			if dist_sq >= min_dist * min_dist or pb.action == PlayerState.Action.DOWN:
 				continue
 			var dist := sqrt(dist_sq)
 			var normal := diff / dist if dist > 0.001 else Vector2.DOWN

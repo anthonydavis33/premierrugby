@@ -4,7 +4,7 @@ extends RefCounted
 
 
 ## With a direction held: the best teammate that way, or no change if nobody is there.
-## With no direction: the teammate nearest to focus (the current player until there is a ball).
+## With no direction: the teammate nearest to focus, which is the ball.
 static func pick(state: MatchState, team: int, direction: Vector2, focus: Vector2, cfg: MovementConfig) -> int:
 	var current := state.controlled[team]
 	var origin := state.players[current].pos
@@ -14,7 +14,7 @@ static func pick(state: MatchState, team: int, direction: Vector2, focus: Vector
 	var best_score := INF
 	var first := state.first_of(team)
 	for i in range(first, first + state.team_size):
-		if i == current:
+		if i == current or state.players[i].action == PlayerState.Action.DOWN:
 			continue
 		var score: float
 		if directional:

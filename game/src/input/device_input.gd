@@ -30,6 +30,10 @@ func sample() -> InputFrame:
 	var held := 0
 	if Input.is_action_pressed(&"sprint"):
 		held |= InputFrame.SPRINT
-	if Input.is_action_pressed(&"switch_player"):
-		held |= InputFrame.SWITCH
+	if Input.is_action_pressed(&"pass_left_or_switch"):
+		held |= InputFrame.LEFT
+	if Input.is_action_pressed(&"pass_right"):
+		held |= InputFrame.RIGHT
+	if Input.is_action_pressed(&"action"):
+		held |= InputFrame.ACTION
 	return InputFrame.create(Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down"), held)

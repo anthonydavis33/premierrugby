@@ -2,7 +2,7 @@
 
 2D top-down arcade rugby sevens, online 1v1. Built with **Godot 4.7.2 stable** (standard build, GDScript).
 
-Status: milestone 1, two players on one pitch. The plan and design decisions are in [docs/design.md](docs/design.md).
+Status: milestone 2, ball in hand. The plan and design decisions are in [docs/design.md](docs/design.md).
 
 ## Run it
 
@@ -29,7 +29,9 @@ Launch options go after `--`: `--host`, `--join=ADDRESS`, `--port=N`, `--rtt=MS`
 |---|---|---|
 | Move | Left stick | WASD or arrows |
 | Sprint | RT / R2 | Shift |
-| Switch player | LB / L1 | Q |
+| Pass left / right (hold for long) | LB / RB | Q / E |
+| Switch player (without the ball) | LB | Q |
+| Tackle, or ground the ball in goal | A | Space |
 | Leave match | Back / Select | Esc |
 
 Debug: F1 overlay, F2 fake latency (host), F3 fake loss (host), F4 prediction on/off (client).

@@ -46,6 +46,7 @@ func _connect_pair(rtt: float, loss: float, client_hash: int = 1) -> bool:
 	client_session.ended.connect(func(r: String) -> void: end_reasons["client"] = r)
 	host_session.match_ready.connect(func(team: int) -> void:
 		host = HostDriver.new()
+		host.auto_start = false
 		host.setup(sevens(), load("res://config/net.tres"), host_session, team, host_input)
 		add_node(host))
 	client_session.match_ready.connect(func(team: int) -> void:
@@ -99,7 +100,7 @@ func test_switching_at_100_ms_with_loss() -> void:
 	check(await _connect_pair(100.0, 0.1), "connects with 10% loss")
 	await _wait(0.5)
 	client_input.stick = Vector2.LEFT
-	client_input.buttons = InputFrame.SWITCH
+	client_input.buttons = InputFrame.LEFT
 	await tree.physics_frame
 	await tree.physics_frame
 	check_eq(client.predicted.state.controlled[1], 8, "switches at once on the client")
@@ -111,7 +112,7 @@ func test_switching_at_100_ms_with_loss() -> void:
 	var expected := 8
 	for i in 4:
 		client_input.stick = Vector2.LEFT
-		client_input.buttons = InputFrame.SWITCH
+		client_input.buttons = InputFrame.LEFT
 		await _wait(0.05)
 		client_input.buttons = 0
 		client_input.stick = Vector2.ZERO
@@ -194,3 +195,54 @@ func test_prediction_toggle_changes_the_delay() -> void:
 	print("      visible reaction: %.0f ms with prediction, %.0f ms without" % [delays[0], delays[1]])
 	check(delays[0] < 90.0, "fast with prediction")
 	check(delays[1] > 140.0 and delays[1] < 400.0, "slow without")
+
+
+## Runs a pass, a tackle and a try through the network at 100 ms.
+func test_ball_play_at_100_ms() -> void:
+	check(await _connect_pair(100.0, 0.02), "connects")
+	var s := host.sim.state
+	# The client is Blue, attacking down the screen.
+	for i in 14:
+		s.players[i].pos = Vector2(-18 + (i % 7) * 6, 40 if i < 7 else -20)
+	BallRules.give(host.sim, 9, false)
+	await _wait(0.6)
+	check_eq(client.predicted.state.ball.holder, 9, "client sees its carrier")
+
+	client_input.buttons = InputFrame.RIGHT
+	await _wait(0.05)
+	client_input.buttons = 0
+	for i in 3:
+		await tree.physics_frame
+	check_eq(client.predicted.state.ball.mode, BallState.Mode.PASS, "pass leaves at once on the client")
+	check_eq(s.ball.mode, BallState.Mode.CARRIED, "before the host has heard")
+	check(await _wait_until(func() -> bool: return s.ball.holder == 10, 2.0), "caught on the host")
+	await _wait(0.3)
+	check_eq(client.predicted.state.ball.holder, 10, "client agrees")
+	check_eq(client.predicted.state.controlled[1], 10, "client controls the catcher")
+
+	# Run at the Red player and lunge at what the client can see.
+	BallRules.give(host.sim, 0, false)
+	s.players[0].pos = s.players[10].pos + Vector2(-7, 3)
+	host_input.stick = Vector2.RIGHT
+	await _wait(0.2)
+	var in_range := func() -> bool:
+		client.update_frame(1.0 / 60.0, 1.0)
+		return client.frame.positions[0].x > client.frame.positions[10].x - 1.5
+	check(await _wait_until(in_range, 3.0), "carrier runs past")
+	client_input.stick = Vector2.DOWN
+	client_input.buttons = InputFrame.ACTION
+	check(await _wait_until(func() -> bool: return s.ball.mode == BallState.Mode.LOOSE, 1.0), "client's tackle counts")
+	client_input.stick = Vector2.ZERO
+	client_input.buttons = 0
+	host_input.stick = Vector2.ZERO
+
+	s.players[10].start_action(PlayerState.Action.NONE, 0)
+	s.players[10].pos = Vector2(0, 52)
+	BallRules.give(host.sim, 10, false)
+	await _wait(0.4)
+	client_input.buttons = InputFrame.ACTION
+	check(await _wait_until(func() -> bool: return s.scores[1] == 5, 1.5), "client scores a try")
+	await _wait(0.3)
+	client.update_frame(1.0 / 60.0, 1.0)
+	check_eq(client.frame.scores, PackedInt32Array([0, 5]), "score shown on the client")
+	check_eq(client.frame.call_id, Stoppage.Call.TRY, "call shown on the client")

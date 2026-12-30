@@ -12,7 +12,7 @@ func _frames(from: int, to: int, buttons: int = 0) -> Array[InputFrame]:
 
 func test_input_round_trip() -> void:
 	var sent := _frames(5, 9, InputFrame.SPRINT)
-	var got := InputCodec.decode(InputCodec.encode(sent))
+	var got := InputCodec.decode(InputCodec.encode(sent, 42))
 	check_eq(got.size(), 5, "count")
 	check_eq(got[0].seq, 5, "first seq")
 	check_eq(got[4].move(), sent[4].move(), "stick")
@@ -22,9 +22,9 @@ func test_input_round_trip() -> void:
 func test_bad_input_packets_are_ignored() -> void:
 	check_eq(InputCodec.decode(PackedByteArray()).size(), 0, "empty")
 	check_eq(InputCodec.decode(PackedByteArray([1, 2, 3])).size(), 0, "short")
-	var data := InputCodec.encode(_frames(5, 9))
+	var data := InputCodec.encode(_frames(5, 9), 42)
 	check_eq(InputCodec.decode(data.slice(0, -1)).size(), 0, "truncated")
-	data.encode_u8(4, 255)
+	data.encode_u8(8, 255)
 	check_eq(InputCodec.decode(data).size(), 0, "lying count")
 
 
@@ -35,8 +35,17 @@ func test_snapshot_round_trip() -> void:
 	sim.state.players[9].vel = Vector2(-9.5, 3.25)
 	sim.state.players[9].stamina = 0.4
 	sim.state.players[9].exhausted = true
+	sim.state.players[9].start_action(PlayerState.Action.DOWN, 33)
+	sim.state.scores = [10, 5]
+	sim.state.pass_side = [-1, 1]
+	sim.state.ball.mode = BallState.Mode.PASS
+	sim.state.ball.last_team = 1
+	sim.state.ball.receiver = 9
+	sim.state.ball.vel = Vector2(20.5, -3)
+	RefereeRules.blow(sim, Stoppage.Call.KNOCK_ON, 1, Vector2(4, -20))
+	sim.state.pass_side = [-1, 1]
 	var data := SnapshotCodec.encode(sim.state, 77)
-	check(data.size() < 250, "snapshot is %d bytes" % data.size())
+	check(data.size() < 300, "snapshot is %d bytes" % data.size())
 	var snap := SnapshotCodec.decode(data, 7)
 	check_eq(snap.acked_seq, 77, "ack")
 	check_eq(snap.state.tick, 1234, "tick")
@@ -47,6 +56,14 @@ func test_snapshot_round_trip() -> void:
 	check_near(p.stamina, 0.4, 0.001, "stamina")
 	check_near(angle_difference(p.facing, PI * 0.5), 0.0, 0.02, "facing")
 	check(p.exhausted, "exhausted")
+	check_eq([p.action, p.action_ticks], [PlayerState.Action.DOWN, 33], "action")
+	check_eq(snap.state.scores, sim.state.scores, "scores")
+	check_eq(snap.state.pass_side, sim.state.pass_side, "pass side")
+	var b := snap.state.ball
+	check_eq([b.mode, b.last_team, b.receiver, b.holder], [BallState.Mode.PASS, 1, 9, -1], "ball")
+	check(b.vel.distance_to(Vector2(20.5, -3)) < 0.01, "ball velocity")
+	var stop := snap.state.stoppage
+	check_eq([stop.call_id, stop.team, stop.ticks_left, stop.mark], [Stoppage.Call.KNOCK_ON, 1, 150, Vector2(4, -20)], "stoppage")
 	check(SnapshotCodec.decode(data.slice(0, 40), 7) == null, "truncated snapshot is rejected")
 
 
@@ -74,11 +91,11 @@ func test_buffer_repeats_last_input_when_late() -> void:
 func test_buffer_trims_but_keeps_presses() -> void:
 	var b := InputBuffer.new(1, 4)
 	var frames := _frames(1, 10)
-	frames[3].buttons = InputFrame.SWITCH
+	frames[3].buttons = InputFrame.LEFT
 	b.add(frames)
 	var used := b.consume()
 	check_eq(b.size(), 4, "trimmed to the limit")
-	check(used.held(InputFrame.SWITCH), "a press inside the dropped ticks still counts")
+	check(used.held(InputFrame.LEFT), "a press inside the dropped ticks still counts")
 
 
 func test_buffer_recovers_after_an_outage() -> void:

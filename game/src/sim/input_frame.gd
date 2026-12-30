@@ -4,13 +4,20 @@ extends RefCounted
 ## with exactly the values the host will receive.
 
 const SPRINT: int = 1
-const SWITCH: int = 2
-const ALL_BUTTONS: int = SPRINT | SWITCH
+## Passes left with the ball, switches player without it.
+const LEFT: int = 2
+## Passes right with the ball.
+const RIGHT: int = 4
+## Grounds the ball in goal, tackles without the ball.
+const ACTION: int = 8
+const ALL_BUTTONS: int = SPRINT | LEFT | RIGHT | ACTION
 
 var seq: int = 0
 var stick_x: int = 0
 var stick_y: int = 0
 var buttons: int = 0
+## Set by the host, never sent: how many ticks behind this person sees the other team.
+var view_lag: int = 0
 
 
 static func create(stick: Vector2, held: int) -> InputFrame:

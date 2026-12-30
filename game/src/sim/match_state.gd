@@ -9,10 +9,17 @@ var phase: MatchPhase.Id = MatchPhase.Id.OPEN_PLAY
 var team_size: int
 ## All players in one list: team 0 first, then team 1.
 var players: Array[PlayerState] = []
+var ball := BallState.new()
+var stoppage := Stoppage.new()
+var scores: PackedInt32Array = [0, 0]
 ## Index into players of the player each person is running.
 var controlled: PackedInt32Array = [0, 0]
 ## Buttons held last tick, per team, for detecting fresh presses.
 var prev_buttons: PackedInt32Array = [0, 0]
+## A pass being charged or queued, per team: side (-1 left, 1 right, 0 none), ticks held, let go.
+var pass_side: PackedInt32Array = [0, 0]
+var pass_ticks: PackedInt32Array = [0, 0]
+var pass_released: PackedInt32Array = [0, 0]
 
 
 func _init(size: int) -> void:
@@ -31,10 +38,32 @@ func first_of(team: int) -> int:
 	return team * team_size
 
 
+func members(team: int) -> Array:
+	return range(team * team_size, (team + 1) * team_size)
+
+
+## The standing player on a team closest to a point, or -1.
+func nearest(team: int, point: Vector2, except: int = -1) -> int:
+	var best := -1
+	var best_dist := INF
+	for i: int in members(team):
+		var dist := players[i].pos.distance_squared_to(point)
+		if i != except and players[i].action != PlayerState.Action.DOWN and dist < best_dist:
+			best = i
+			best_dist = dist
+	return best
+
+
 func copy_from(o: MatchState) -> void:
 	tick = o.tick
 	phase = o.phase
+	ball.copy_from(o.ball)
+	stoppage.copy_from(o.stoppage)
+	scores = o.scores.duplicate()
 	controlled = o.controlled.duplicate()
 	prev_buttons = o.prev_buttons.duplicate()
+	pass_side = o.pass_side.duplicate()
+	pass_ticks = o.pass_ticks.duplicate()
+	pass_released = o.pass_released.duplicate()
 	for i in players.size():
 		players[i].copy_from(o.players[i])
