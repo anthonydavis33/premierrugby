@@ -46,6 +46,11 @@ static func chase(p: PlayerState, spot: Vector2, cfg: MovementConfig) -> void:
 	_run_at(p, (spot - p.pos).normalized() * cfg.sprint_speed, cfg)
 
 
+## Quickly to a fixed spot, braking late.
+static func arrive(p: PlayerState, spot: Vector2, cfg: MovementConfig) -> void:
+	_run_at(p, ((spot - p.pos) * 8.0).limit_length(cfg.sprint_speed), cfg)
+
+
 static func _run_at(p: PlayerState, wanted: Vector2, cfg: MovementConfig) -> void:
 	var sprint := wanted.length() > cfg.jog_speed + 0.3
 	PlayerMotor.step(p, (wanted / (cfg.sprint_speed if sprint else cfg.jog_speed)).limit_length(1.0),

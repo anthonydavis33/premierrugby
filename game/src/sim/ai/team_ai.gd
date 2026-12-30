@@ -22,14 +22,18 @@ static func move(sim: MatchSim, team: int) -> void:
 
 	# One player each goes for a loose ball. If that is the controlled player, it is up to them.
 	var chaser := -1
-	if ball.mode == BallState.Mode.LOOSE and ball.last_team != BallState.NOBODY:
+	if s.phase == MatchPhase.Id.OPEN_PLAY and ball.mode == BallState.Mode.LOOSE and ball.last_team != BallState.NOBODY:
 		chaser = s.nearest(team, ball.pos)
 
 	for i: int in s.members(team):
 		var p := s.players[i]
 		if i == mine:
 			continue
-		if not p.is_free():
+		if p.action == PlayerState.Action.RUCK:
+			AttackLine.arrive(p, RuckRules.slot_spot(sim, i), cfg)
+			if p.vel.length() < 1.0:
+				p.facing = MatchSim.attack_dir(team).angle()
+		elif not p.is_free():
 			PlayerMotor.step_action(p, cfg, sim.config.play, MatchSim.DT)
 		elif i == ball.receiver and attacking:
 			AttackLine.meet_pass(p, ball, cfg)
@@ -52,7 +56,7 @@ static func _attack_spots(sim: MatchSim, team: int, anchor: Vector2, carrier_vel
 	var others: Array[int] = []
 	for i: int in s.members(team):
 		if i != s.ball.holder and i != s.ball.receiver and i != s.controlled[team] \
-				and s.players[i].action != PlayerState.Action.DOWN:
+				and s.players[i].on_feet():
 			others.append(i)
 	if others.is_empty():
 		return {}

@@ -3,7 +3,7 @@ extends RefCounted
 ## Packs a whole MatchState into one small packet. Positions are centimetres.
 ## The writer and reader must list the same fields in the same order.
 
-const HEADER: int = 49
+const HEADER: int = 68
 const PLAYER: int = 13
 
 
@@ -46,6 +46,17 @@ static func encode(state: MatchState, acked_seq: int) -> PackedByteArray:
 	w.put_u8(stop.team)
 	w.put_u8(stop.restart_player)
 	_put_vec(w, stop.mark)
+	var ruck := state.ruck
+	w.put_u8(ruck.team)
+	_put_vec(w, ruck.mark)
+	w.put_u16(mini(ruck.ticks, 65535))
+	w.put_16(roundi(clampf(ruck.balance, -1.0, 1.0) * 32767.0))
+	w.put_8(ruck.winner)
+	w.put_u16(mini(ruck.won_at, 65535))
+	w.put_u8(mini(ruck.alone, 255))
+	for team in MatchState.TEAMS:
+		w.put_u16(mini(ruck.last_press[team], 65535))
+		w.put_u8(ruck.last_good[team])
 	for p in state.players:
 		_put_vec(w, p.pos)
 		_put_vec(w, p.vel)
@@ -108,6 +119,19 @@ static func decode(data: PackedByteArray, team_size: int) -> Snapshot:
 	if call_id >= Stoppage.Call.size() or stop.team >= MatchState.TEAMS or stop.restart_player >= count:
 		return null
 	stop.call_id = call_id as Stoppage.Call
+	var ruck := state.ruck
+	ruck.team = r.get_u8()
+	ruck.mark = _get_vec(r)
+	ruck.ticks = r.get_u16()
+	ruck.balance = r.get_16() / 32767.0
+	ruck.winner = r.get_8()
+	ruck.won_at = r.get_u16()
+	ruck.alone = r.get_u8()
+	for team in MatchState.TEAMS:
+		ruck.last_press[team] = r.get_u16()
+		ruck.last_good[team] = r.get_u8()
+	if ruck.team >= MatchState.TEAMS or ruck.winner < RuckState.NOBODY or ruck.winner >= MatchState.TEAMS:
+		return null
 	for p in state.players:
 		p.pos = _get_vec(r)
 		p.vel = _get_vec(r)

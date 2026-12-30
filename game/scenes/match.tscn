@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://src/view/match_camera.gd" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/ball_view.tscn" id="4"]
 [ext_resource type="Script" path="res://src/view/match_hud.gd" id="5"]
+[ext_resource type="Script" path="res://src/view/ruck_view.gd" id="6"]
 
 [node name="Match" type="Node2D"]
 script = ExtResource("1")
@@ -15,6 +16,10 @@ script = ExtResource("2")
 [node name="Players" type="Node2D" parent="."]
 
 [node name="BallView" parent="." instance=ExtResource("4")]
+
+[node name="RuckView" type="Node2D" parent="."]
+visible = false
+script = ExtResource("6")
 
 [node name="MatchCamera" type="Camera2D" parent="."]
 script = ExtResource("3")

@@ -31,7 +31,17 @@ func show_state(f: ViewFrame, pitch: PitchConfig) -> void:
 		_call.text = CALLS[f.call_id]
 		_call_detail.text = "%s ball" % ViewScale.TEAM_NAMES[f.call_team]
 		_call_detail.modulate = ViewScale.TEAM_COLORS[f.call_team].lightened(0.4)
-	if f.ball_holder == f.controlled:
+	if f.ruck != null:
+		var with_ball := f.ruck.team if f.ruck.contested() else f.ruck.winner
+		if f.ruck.contested():
+			_hint.text = "A / Space: push on the beat     RB / E: send in another player"
+			if f.local_team != with_ball:
+				_hint.text += "     LB / Q: switch"
+		elif f.local_team == with_ball:
+			_hint.text = "LB / Q: pass left     RB / E: pass right     move: pick up and run"
+		else:
+			_hint.text = "Get ready to defend     LB / Q: switch player"
+	elif f.ball_holder == f.controlled:
 		if pitch.in_goal_for(f.positions[f.controlled], MatchSim.attack_dir(f.local_team)):
 			_hint.text = "A / Space: score the try"
 		else:

@@ -45,4 +45,8 @@ static func complete(sim: MatchSim, tackler: int) -> void:
 		BallRules.drop(sim, p.pos + attack * 0.6, attack * 6.0)
 		RefereeRules.blow(sim, Stoppage.Call.KNOCK_ON, 1 - team, p.pos)
 		return
-	BallRules.drop(sim, p.pos - attack * 1.1, -attack * 1.5)
+	if sim.config.pitch.in_goal_for(p.pos, attack) or sim.config.pitch.in_goal_for(p.pos, -attack):
+		# No rucks in goal: the ball just comes loose.
+		BallRules.drop(sim, p.pos - attack * 1.1, -attack * 1.5)
+		return
+	RuckRules.begin(sim, team, p.pos - attack * 0.7)

@@ -21,6 +21,7 @@ func _init(match_config: MatchConfig) -> void:
 	config = match_config
 	state = MatchState.new(config.team_size)
 	_rules[MatchPhase.Id.OPEN_PLAY] = OpenPlayRules.new()
+	_rules[MatchPhase.Id.RUCK] = RuckRules.new()
 	place_formation()
 	enter_phase(MatchPhase.Id.OPEN_PLAY)
 
@@ -104,19 +105,20 @@ func pressed(team: int, input: InputFrame, button: int) -> bool:
 	return input.held(button) and (state.prev_buttons[team] & button) == 0
 
 
-## Pushes overlapping players apart and keeps everyone on the grass. Players on the ground do not block.
+## Pushes overlapping players apart and keeps everyone on the grass. Players on the ground or in a
+## ruck do not block, so nobody can be walled off from the ball.
 func resolve_bodies() -> void:
 	var min_dist := config.movement.body_radius * 2.0
 	var count := state.players.size()
 	for a in count:
 		var pa := state.players[a]
-		if pa.action == PlayerState.Action.DOWN:
+		if not pa.on_feet():
 			continue
 		for b in range(a + 1, count):
 			var pb := state.players[b]
 			var diff := pb.pos - pa.pos
 			var dist_sq := diff.length_squared()
-			if dist_sq >= min_dist * min_dist or pb.action == PlayerState.Action.DOWN:
+			if dist_sq >= min_dist * min_dist or not pb.on_feet():
 				continue
 			var dist := sqrt(dist_sq)
 			var normal := diff / dist if dist > 0.001 else Vector2.DOWN

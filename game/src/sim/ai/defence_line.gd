@@ -12,8 +12,13 @@ static func spots(sim: MatchSim, team: int, ball_pos: Vector2, ball_vel: Vector2
 	var pitch := sim.config.pitch
 	var out: Dictionary[int, Vector2] = {}
 	var line: Array[int] = []
+	# At a ruck they drop back to give the attack room. In open play they hold their ground.
+	var at_ruck := s.phase == MatchPhase.Id.RUCK
+	var gap := sim.config.ruck.defence_gap if at_ruck else cfg.line_gap
+	if at_ruck:
+		ball_pos = s.ruck.mark
 	for i: int in s.members(team):
-		if s.players[i].action != PlayerState.Action.DOWN:
+		if s.players[i].on_feet():
 			line.append(i)
 	if line.is_empty():
 		return out
@@ -26,7 +31,7 @@ static func spots(sim: MatchSim, team: int, ball_pos: Vector2, ball_vel: Vector2
 		if s.players[i].pos.distance_squared_to(cover_spot) < s.players[cover].pos.distance_squared_to(cover_spot):
 			cover = i
 	line.erase(cover)
-	out[cover] = _hold(s.players[cover].pos, cover_spot, ball_pos, attack, cfg.cover_depth, pitch)
+	out[cover] = _hold(s.players[cover].pos, cover_spot, ball_pos, attack, 0.0 if at_ruck else cfg.cover_depth, pitch)
 
 	line.sort_custom(func(a: int, b: int) -> bool:
 		var xa := s.players[a].pos.x
@@ -37,8 +42,8 @@ static func spots(sim: MatchSim, team: int, ball_pos: Vector2, ball_vel: Vector2
 	var reach := spacing * (line.size() - 1) * 0.5
 	var middle := clampf(ball_pos.x * cfg.line_slide, -maxf(0.0, half - reach), maxf(0.0, half - reach))
 	for n in line.size():
-		var spot := Vector2(middle - reach + spacing * n, ball_pos.y) + attack * cfg.line_gap
-		out[line[n]] = _hold(s.players[line[n]].pos, spot, ball_pos, attack, cfg.line_gap, pitch)
+		var spot := Vector2(middle - reach + spacing * n, ball_pos.y) + attack * gap
+		out[line[n]] = _hold(s.players[line[n]].pos, spot, ball_pos, attack, 0.0 if at_ruck else gap, pitch)
 	return out
 
 

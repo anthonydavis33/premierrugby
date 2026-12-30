@@ -63,6 +63,7 @@ func _remember_positions() -> void:
 func update_frame(_delta: float, fraction: float) -> void:
 	frame.copy_official(sim.state)
 	frame.controlled = sim.state.controlled[local_team]
+	frame.copy_ruck(sim.state, fraction)
 	for i in sim.state.players.size():
 		var p := sim.state.players[i]
 		frame.positions[i] = _previous[i].lerp(p.pos, fraction)

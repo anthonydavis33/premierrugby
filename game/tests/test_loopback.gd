@@ -236,6 +236,8 @@ func test_ball_play_at_100_ms() -> void:
 	client_input.buttons = 0
 	host_input.stick = Vector2.ZERO
 
+	check_eq(s.phase, MatchPhase.Id.RUCK, "and starts a ruck")
+	host.sim.enter_phase(MatchPhase.Id.OPEN_PLAY)
 	s.players[10].start_action(PlayerState.Action.NONE, 0)
 	s.players[10].pos = Vector2(0, 52)
 	BallRules.give(host.sim, 10, false)
@@ -246,3 +248,51 @@ func test_ball_play_at_100_ms() -> void:
 	client.update_frame(1.0 / 60.0, 1.0)
 	check_eq(client.frame.scores, PackedInt32Array([0, 5]), "score shown on the client")
 	check_eq(client.frame.call_id, Stoppage.Call.TRY, "call shown on the client")
+
+
+## Both people press on every beat they see. The laggy one must get exactly as much out of it.
+func test_ruck_timing_is_fair_with_lag() -> void:
+	for rtt: float in [100.0, 200.0]:
+		check(await _connect_pair(rtt, 0.02), "connects")
+		var cfg := host.sim.config.ruck
+		for i in 14:
+			host.sim.state.players[i].pos = Vector2(-18 + (i % 7) * 6, 6 if i < 7 else -6)
+		await _wait(0.6)
+		RuckRules.begin(host.sim, 0, Vector2.ZERO)
+		var good := [0, 0]
+		var seen := [0, 0]
+		var first_seen := -1
+		var worst_shift := 0
+		while host.sim.state.ruck.contested():
+			for side in 2:
+				# Each works only from what is on their own screen.
+				var sim := host.sim if side == 0 else client.predicted
+				var next := sim.state.ruck.ticks + 1
+				var on := sim.state.phase == MatchPhase.Id.RUCK and next >= cfg.first_beat \
+						and (next - cfg.first_beat) % cfg.beat_interval < 3
+				(host_input if side == 0 else client_input).buttons = InputFrame.ACTION if on else 0
+			if first_seen < 0 and client.predicted.state.phase == MatchPhase.Id.RUCK:
+				first_seen = client.predicted.state.ruck.ticks
+			await tree.physics_frame
+			var ruck := host.sim.state.ruck
+			for side in 2:
+				if ruck.last_press[side] != seen[side]:
+					seen[side] = ruck.last_press[side]
+					good[side] += ruck.last_good[side]
+					# They pressed on the exact beat, so any difference is what lag did to it.
+					worst_shift = maxi(worst_shift, absi(posmod(seen[side] - cfg.first_beat + 14, cfg.beat_interval) - 14))
+		print("      %d ms: client first saw the ruck %d ticks in, beats hit: host %d, client %d, judged up to %d ticks off" % [rtt, first_seen, good[0], good[1], worst_shift])
+		check(worst_shift <= 2, "presses are judged when they were made")
+		check(first_seen < cfg.first_beat - cfg.beat_interval * 0.5, "client has time to see the first beat coming")
+		check_eq(good[1], good[0], "same beats at %d ms" % rtt)
+		check(good[0] >= 3, "beats were hit")
+		check_eq(host.sim.state.ruck.winner, 0, "even contest goes to the attack")
+		var waited := await _wait_until(func() -> bool: return not client.predicted.state.ruck.contested(), 1.0)
+		check(waited, "client hears who won")
+		check(client.predicted.state.ruck.ticks - client.predicted.state.ruck.won_at < cfg.release_ticks,
+				"client knows before the ball is playable")
+		cleanup()
+		host = null
+		client = null
+		host_input.buttons = 0
+		client_input.buttons = 0

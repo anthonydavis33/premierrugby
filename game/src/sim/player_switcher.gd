@@ -14,7 +14,7 @@ static func pick(state: MatchState, team: int, direction: Vector2, focus: Vector
 	var best_score := INF
 	var first := state.first_of(team)
 	for i in range(first, first + state.team_size):
-		if i == current or state.players[i].action == PlayerState.Action.DOWN:
+		if i == current or not state.players[i].on_feet():
 			continue
 		var score: float
 		if directional:

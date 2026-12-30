@@ -21,7 +21,7 @@ func step(sim: MatchSim, inputs: Array[InputFrame], only_team: int) -> void:
 		return
 	for team in MatchState.TEAMS:
 		TackleRules.check(sim, team, inputs[team].view_lag)
-		if sim.state.stoppage.active():
+		if sim.state.stoppage.active() or sim.state.phase != MatchPhase.Id.OPEN_PLAY:
 			return
 	for team in MatchState.TEAMS:
 		AutoSwitch.check(sim, team, just_caught)
@@ -38,9 +38,9 @@ func _buttons(sim: MatchSim, team: int, input: InputFrame) -> void:
 	if carrying or pass_coming:
 		# A pass pressed while the ball is still in the air is thrown as soon as it is caught.
 		if sim.pressed(team, input, InputFrame.LEFT):
-			_start_pass(s, team, -1)
+			start_pass(s, team, -1)
 		elif sim.pressed(team, input, InputFrame.RIGHT):
-			_start_pass(s, team, 1)
+			start_pass(s, team, 1)
 		_charge_pass(sim, team, input, carrying)
 	else:
 		s.pass_side[team] = 0
@@ -60,7 +60,7 @@ func _buttons(sim: MatchSim, team: int, input: InputFrame) -> void:
 		p.start_action(PlayerState.Action.LUNGE, sim.config.play.lunge_ticks)
 
 
-func _start_pass(s: MatchState, team: int, side: int) -> void:
+static func start_pass(s: MatchState, team: int, side: int) -> void:
 	s.pass_side[team] = side
 	s.pass_ticks[team] = 0
 	s.pass_released[team] = 0

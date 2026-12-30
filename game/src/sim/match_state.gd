@@ -11,6 +11,8 @@ var team_size: int
 var players: Array[PlayerState] = []
 var ball := BallState.new()
 var stoppage := Stoppage.new()
+## Only meaningful in the RUCK phase.
+var ruck := RuckState.new()
 var scores: PackedInt32Array = [0, 0]
 ## Index into players of the player each person is running.
 var controlled: PackedInt32Array = [0, 0]
@@ -48,7 +50,7 @@ func nearest(team: int, point: Vector2, except: int = -1) -> int:
 	var best_dist := INF
 	for i: int in members(team):
 		var dist := players[i].pos.distance_squared_to(point)
-		if i != except and players[i].action != PlayerState.Action.DOWN and dist < best_dist:
+		if i != except and players[i].on_feet() and dist < best_dist:
 			best = i
 			best_dist = dist
 	return best
@@ -59,6 +61,7 @@ func copy_from(o: MatchState) -> void:
 	phase = o.phase
 	ball.copy_from(o.ball)
 	stoppage.copy_from(o.stoppage)
+	ruck.copy_from(o.ruck)
 	scores = o.scores.duplicate()
 	controlled = o.controlled.duplicate()
 	prev_buttons = o.prev_buttons.duplicate()

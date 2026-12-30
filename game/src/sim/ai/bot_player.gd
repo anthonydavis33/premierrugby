@@ -18,6 +18,12 @@ var _switch_wait: int = 0
 var _sprinting: bool = true
 var _notice_ticks: int = 0
 var _last_carrier: int = -1
+var _ruck_ticks: int = 0
+var _press_at: int = 0
+var _next_beat: int = 0
+var _commit_at: int = 0
+var _wants_extra: bool = false
+var _base_wait: int = 0
 
 
 func _init(team: int, config: BotConfig, random_seed: int = 0) -> void:
@@ -36,6 +42,8 @@ func think(sim: MatchSim) -> InputFrame:
 	_pass_wait = maxi(0, _pass_wait - 1)
 	_switch_wait = maxi(0, _switch_wait - 1)
 
+	if s.phase == MatchPhase.Id.RUCK:
+		return _ruck(sim)
 	var stick: Vector2
 	if s.ball.holder == s.controlled[_team]:
 		stick = _attack(sim)
@@ -56,6 +64,57 @@ func _tap(button: int, stick: Vector2) -> void:
 	_held_button = button
 	_held_ticks = TAP_TICKS
 	_held_stick = stick
+
+
+func _ruck(sim: MatchSim) -> InputFrame:
+	var s := sim.state
+	var ruck := s.ruck
+	var cfg := sim.config.ruck
+	if ruck.ticks < _ruck_ticks or ruck.ticks <= 1:
+		_held_ticks = 0
+		_next_beat = 0
+		_plan_press(cfg)
+		_commit_at = _rng.randi_range(20, 50)
+		_wants_extra = _rng.randf() < (_cfg.quick_ball_chance if ruck.team == _team else _cfg.steal_chance)
+		_base_wait = cfg.release_ticks + _rng.randi_range(_cfg.base_wait_min, _cfg.base_wait_max)
+	_ruck_ticks = ruck.ticks
+
+	var stick := Vector2.ZERO
+	if ruck.contested():
+		if ruck.ticks >= _press_at:
+			if _rng.randf() < _cfg.beat_chance and _held_ticks == 0:
+				_tap(InputFrame.ACTION, Vector2.ZERO)
+			_next_beat += 1
+			_plan_press(cfg)
+		elif ruck.ticks >= _commit_at and _held_ticks == 0:
+			_commit_at = ruck.ticks + _rng.randi_range(25, 50)
+			var behind := RuckRules.committed(s, _team) < RuckRules.committed(s, 1 - _team)
+			if _wants_extra or (behind and _rng.randf() < _cfg.match_numbers_chance):
+				_wants_extra = false
+				_tap(InputFrame.RIGHT, Vector2.ZERO)
+	elif ruck.winner == _team and ruck.ticks - ruck.won_at >= _base_wait and _held_ticks == 0:
+		var dir := MatchSim.attack_dir(_team)
+		var side := _pass_side(sim, s.players[s.controlled[_team]].pos, dir)
+		if side != 0:
+			_tap(InputFrame.LEFT if side < 0 else InputFrame.RIGHT, Vector2.ZERO)
+		else:
+			stick = dir
+	# Without the ball, wait in the defensive line.
+	if _team != (ruck.team if ruck.contested() else ruck.winner):
+		var mine := s.controlled[_team]
+		var spots := DefenceLine.spots(sim, _team, s.ball.pos, Vector2.ZERO, MatchSim.attack_dir(1 - _team))
+		if spots.has(mine):
+			stick = ((spots[mine] - s.players[mine].pos) * 0.5).limit_length(1.0)
+	var buttons := 0
+	if _held_ticks > 0:
+		_held_ticks -= 1
+		buttons = _held_button
+	return InputFrame.create(stick, buttons)
+
+
+func _plan_press(cfg: RuckConfig) -> void:
+	_press_at = cfg.first_beat + _next_beat * cfg.beat_interval \
+			+ _rng.randi_range(-_cfg.beat_error_ticks, _cfg.beat_error_ticks)
 
 
 ## Sprints in bursts instead of draining itself completely.

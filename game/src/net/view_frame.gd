@@ -23,6 +23,11 @@ var scores: PackedInt32Array = [0, 0]
 var call_id: Stoppage.Call = Stoppage.Call.NONE
 var call_team: int = 0
 
+## The ruck, or null outside one. Read only.
+var ruck: RuckState
+## ruck.ticks plus the part of a tick since, for drawing the beat smoothly.
+var ruck_time: float
+
 
 func _init(size: int, team: int) -> void:
 	team_size = size
@@ -48,6 +53,11 @@ func copy_official(state: MatchState) -> void:
 	scores = state.scores
 	call_id = state.stoppage.call_id if state.stoppage.active() else Stoppage.Call.NONE
 	call_team = state.stoppage.team
+
+
+func copy_ruck(state: MatchState, fraction: float) -> void:
+	ruck = state.ruck if state.phase == MatchPhase.Id.RUCK else null
+	ruck_time = state.ruck.ticks - 1.0 + fraction
 
 
 ## Where to draw the ball for a given ball state, once player positions are filled in.

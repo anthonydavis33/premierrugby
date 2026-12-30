@@ -114,6 +114,8 @@ func update_frame(delta: float, fraction: float) -> void:
 	frame.copy_official(latest)
 	frame.controlled = predicted.state.controlled[local_team] if prediction_on \
 			else latest.controlled[local_team]
+	# Beats are shown in our own time, which is the time our presses are judged in.
+	frame.copy_ruck(predicted.state if prediction_on else latest, fraction)
 	var decay := exp(-net.smoothing_rate * delta)
 	for i in latest.players.size():
 		var use_prediction := prediction_on and latest.team_of(i) == local_team

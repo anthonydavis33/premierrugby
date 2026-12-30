@@ -19,3 +19,16 @@ extends Resource
 @export var receiver_space: float = 6.0
 @export var pass_cooldown_ticks: int = 35
 @export var switch_cooldown_ticks: int = 30
+
+@export_group("Rucks")
+## Largest timing error when pressing on a beat. Presses more than 4 ticks out miss it. Higher is easier.
+@export var beat_error_ticks: int = 7
+## Chance of trying for each beat.
+@export var beat_chance: float = 0.85
+## Chance of answering when the other side has more players in.
+@export var match_numbers_chance: float = 0.5
+## Chance of sending an extra player to try to steal the ball, or to win their own ball faster.
+@export var steal_chance: float = 0.4
+@export var quick_ball_chance: float = 0.35
+@export var base_wait_min: int = 5
+@export var base_wait_max: int = 35

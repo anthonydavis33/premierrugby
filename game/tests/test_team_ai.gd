@@ -183,7 +183,7 @@ func test_shape_holds_over_a_match() -> void:
 	for n in 10800:
 		_step(bots[0].think(sim), bots[1].think(sim))
 		var ball := sim.state.ball
-		if sim.state.stoppage.active():
+		if sim.state.stoppage.active() or sim.state.phase != MatchPhase.Id.OPEN_PLAY:
 			continue
 		ticks += 1
 		var attack := MatchSim.attack_dir(ball.last_team)

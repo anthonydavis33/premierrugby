@@ -2,7 +2,7 @@
 
 2D top-down arcade rugby sevens, online 1v1. Built with **Godot 4.7.2 stable** (standard build, GDScript).
 
-Status: milestone 3, AI teammates. The plan and design decisions are in [docs/design.md](docs/design.md).
+Status: milestone 4, rucks. The plan and design decisions are in [docs/design.md](docs/design.md).
 
 ## Run it
 
@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File tools\run_two.ps1 -Rtt 100 -Loss 2 -AiH
 ```
 
 The AI's reactions, tackling error and passing are tuned in `game/config/bot.tres`. Teammates on
-both sides are tuned in `game/config/ai.tres`.
+both sides are tuned in `game/config/ai.tres`, and rucks in `game/config/ruck.tres`.
 
 Two windows on one machine, with 100 ms of fake latency:
 
@@ -47,6 +47,9 @@ Launch options go after `--`: `--solo`, `--bot` (the AI plays for the host), `--
 | Pass left / right (hold for long) | LB / RB | Q / E |
 | Switch player (without the ball) | LB | Q |
 | Tackle, or ground the ball in goal | A | Space |
+| In a ruck: push, best on the beat | A | Space |
+| In a ruck: send in another player | RB | E |
+| Ruck won: pass left / right, or move to pick up and run | LB / RB | Q / E |
 | Leave match | Back / Select | Esc |
 
 Debug: F1 overlay, F2 fake latency (host), F3 fake loss (host), F4 prediction on/off (client).

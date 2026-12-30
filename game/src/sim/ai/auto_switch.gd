@@ -44,7 +44,7 @@ static func best(sim: MatchSim, team: int) -> int:
 	var best_score := INF
 	for i: int in s.members(team):
 		var p := s.players[i]
-		if p.action == PlayerState.Action.DOWN:
+		if not p.on_feet():
 			continue
 		var score := p.pos.distance_to(meet)
 		if defending and (p.pos - ball.pos).dot(MatchSim.attack_dir(1 - team)) < 0.0:

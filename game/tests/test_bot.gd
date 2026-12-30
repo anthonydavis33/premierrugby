@@ -87,9 +87,12 @@ func test_offline_match_needs_no_connection() -> void:
 	host.setup(sevens(), load("res://config/net.tres"), session, 0, InputSource.new())
 	host.bots[1] = _bot(1, 3)
 	add_node(host)
-	await tree.create_timer(2.5).timeout
+	var pressed := false
+	for i in 150:
+		await tree.physics_frame
+		pressed = pressed or host.sim.state.prev_buttons[1] != 0
 	check(host.sim.state.tick > 100, "it runs")
 	check_eq(session.status, NetSession.Status.ACTIVE, "stays up")
-	check(host.sim.state.prev_buttons[1] != 0, "the AI is pressing buttons")
+	check(pressed, "the AI is pressing buttons")
 	session.leave()
 	check_eq(session.status, NetSession.Status.IDLE, "leaves cleanly")

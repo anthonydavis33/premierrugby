@@ -44,6 +44,16 @@ func test_snapshot_round_trip() -> void:
 	sim.state.ball.vel = Vector2(20.5, -3)
 	RefereeRules.blow(sim, Stoppage.Call.KNOCK_ON, 1, Vector2(4, -20))
 	sim.state.pass_side = [-1, 1]
+	sim.state.phase = MatchPhase.Id.RUCK
+	var ruck := sim.state.ruck
+	ruck.begin(1, Vector2(-3.5, 12.25))
+	ruck.ticks = 300
+	ruck.balance = -0.625
+	ruck.winner = 0
+	ruck.won_at = 130
+	ruck.alone = 7
+	ruck.last_press = [98, 126]
+	ruck.last_good = [0, 1]
 	var data := SnapshotCodec.encode(sim.state, 77)
 	check(data.size() < 300, "snapshot is %d bytes" % data.size())
 	var snap := SnapshotCodec.decode(data, 7)
@@ -64,6 +74,10 @@ func test_snapshot_round_trip() -> void:
 	check(b.vel.distance_to(Vector2(20.5, -3)) < 0.01, "ball velocity")
 	var stop := snap.state.stoppage
 	check_eq([stop.call_id, stop.team, stop.ticks_left, stop.mark], [Stoppage.Call.KNOCK_ON, 1, 150, Vector2(4, -20)], "stoppage")
+	var r := snap.state.ruck
+	check_eq([snap.state.phase, r.team, r.mark, r.ticks, r.winner, r.won_at, r.alone, r.last_press, r.last_good],
+			[MatchPhase.Id.RUCK, 1, ruck.mark, 300, 0, 130, 7, ruck.last_press, ruck.last_good], "ruck")
+	check_near(r.balance, -0.625, 0.001, "ruck balance")
 	check(SnapshotCodec.decode(data.slice(0, 40), 7) == null, "truncated snapshot is rejected")
 
 

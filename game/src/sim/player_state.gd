@@ -7,6 +7,7 @@ enum Action {
 	RECOVER,  ## Missed, getting balance back.
 	DOWN,  ## On the ground.
 	GROUNDING,  ## Diving to score.
+	RUCK,  ## Running to a ruck or bound in it. action_ticks is their slot, from 1.
 }
 
 var pos: Vector2 = Vector2.ZERO
@@ -22,6 +23,11 @@ var action_ticks: int = 0
 func start_action(what: Action, ticks: int) -> void:
 	action = what
 	action_ticks = ticks
+
+
+## Not on the ground or tied up in a ruck.
+func on_feet() -> bool:
+	return action != Action.DOWN and action != Action.RUCK
 
 
 func is_free() -> bool:

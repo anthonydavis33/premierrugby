@@ -43,12 +43,26 @@
 - **Loose balls (M3):** the nearest player on each team goes for it. If that is the one you run, it is up to you.
 - **Auto-switching (M3):** only when your player is on the ground, clearly beaten, or the ball is passed well away. Never
   just after a manual switch, and never to a defender the carrier is about to reach.
+- **Rucks (M4):** every tackle in the field of play starts one, except when it forces a knock-on. In goal the ball just
+  comes loose. Each side's nearest player goes in automatically and RB sends more, up to four. Players in the ruck are
+  missing from the line until the ball is out, plus 0.75 seconds.
+- **Ruck contest (M4):** a bar moves with numbers, presses, and a small edge for the attack. A press on a beat is worth
+  about nine others, but only after leaving the button alone for a quarter of a second, so mashing cannot hit beats by
+  luck. It ends when the bar reaches an end, after 2.3 seconds, or when one side has been alone there for 0.7 seconds.
+  Tuned so AI matches see about one steal in five.
+- **Ball from a ruck (M4):** the winner controls the player at the base. A pass button passes, the stick picks up and runs,
+  and after 2.3 seconds they pick it up anyway. The first third of a second ignores presses, because they were meant for
+  the contest.
+- **Fair timing with lag (M4):** beats are fixed ticks counted from the start of the ruck, and a press is judged on the
+  tick it was made for, since a client's inputs arrive before the host simulates that tick. The first beat comes late
+  enough for a laggy player to see the ruck form. Set pieces in M7 can work the same way.
+- **Defence at a ruck (M4):** the AI line drops back to 7 m to give the attack room.
 - **Passing (M2):** with the ball, LB passes left and RB right on screen. Tap for the nearest teammate, hold to skip one.
   A pass pressed while the ball is in the air is thrown on the catch. Control follows the ball.
 - **Forward passes (M2):** judged against the passer's own movement, as in the real law, and only if the ball also goes
   forward over the ground.
 - **Tackles (M2):** a lunge on the action button. Both players go down for a second, the ball comes loose on the
-  carrier's side, and both people are switched to their nearest standing player.
+  carrier's side (since M4, in a ruck), and both people are switched to their nearest standing player.
 - **Knock-ons (M2):** being tackled within 0.4 seconds of a catch. No random drops.
 - **Tries (M2):** press action in goal to ground the ball.
 - **Placeholder restarts (M2):** after a forward pass, knock-on, ball into touch or over the dead ball line, the other team
@@ -61,4 +75,4 @@
   delayed reactions and aiming error. Tuning is in `game/config/bot.tres`. Teammate AI is separate and shared by both teams.
 
 ## Open questions
-- The host has no lag, which matters for the timing contests in rucks (M4) and set pieces (M7).
+- Until M6 adds offside, a person can stand on the wrong side of a ruck and tackle whoever picks the ball up.
